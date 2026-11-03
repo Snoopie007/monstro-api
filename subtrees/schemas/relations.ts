@@ -41,6 +41,14 @@ export const workflowLogsRelations = relations(workflowLogs, ({ one }) => ({
 import { accounts } from "./accounts";
 import { additionalFees } from "./additionalFees";
 import { achievements, memberAchievements, memberPointsHistory } from "./achievements";
+import {
+	addonPlanPriceOverrides,
+	addons,
+	bundleComponents,
+	bundlePurchases,
+	bundles,
+	memberSubscriptionAddons,
+} from "./addonBundles";
 import { attendances } from "./attendances";
 import { contractTemplates } from "./contracts";
 import { adsSettings } from "./ads";
@@ -181,6 +189,7 @@ export const membersRelations = relations(members, ({ many, one }) => ({
 	relatedByFamily: many(familyMembers, { relationName: 'relatedMemberFamily' }),
 	packages: many(memberPackages),
 	subscriptions: many(memberSubscriptions),
+	bundlePurchases: many(bundlePurchases),
 	pointsHistory: many(memberPointsHistory),
 	referrals: many(memberReferrals),
 	referredBy: one(memberReferrals, {
@@ -289,6 +298,10 @@ export const memberInvoicesRelations = relations(memberInvoices, ({ one }) => ({
 		fields: [memberInvoices.transactionId],
 		references: [transactions.id],
 	}),
+	bundlePurchase: one(bundlePurchases, {
+		fields: [memberInvoices.id],
+		references: [bundlePurchases.invoiceId],
+	}),
 }));
 
 export const memberRewardRelations = relations(memberRewards, ({ one }) => ({
@@ -368,6 +381,8 @@ export const locationsRelations = relations(locations, ({ many, one }) => ({
 	memberPlans: many(memberPlans),
 	memberSubscriptions: many(memberSubscriptions),
 	memberInvoices: many(memberInvoices),
+	addons: many(addons),
+	bundles: many(bundles),
 	pointsHistory: many(memberPointsHistory),
 	referrals: many(memberReferrals),
 	mercs: many(products),
@@ -702,6 +717,13 @@ export const memberPlanPricingRelations = relations(memberPlanPricing, ({ one, m
 	}),
 	subscriptions: many(memberSubscriptions),
 	packages: many(memberPackages),
+	sourceAddonOverrides: many(addonPlanPriceOverrides, {
+		relationName: "addonSourcePlanPricing",
+	}),
+	replacementAddonOverrides: many(addonPlanPriceOverrides, {
+		relationName: "addonReplacementPlanPricing",
+	}),
+	bundleComponents: many(bundleComponents),
 }));
 
 export const memberSubscriptionRelations = relations(memberSubscriptions, ({ one, many }) => ({
@@ -733,6 +755,106 @@ export const memberSubscriptionRelations = relations(memberSubscriptions, ({ one
 	}),
 	invoices: many(memberInvoices),
 	reservations: many(reservations),
+	subscriptionAddons: many(memberSubscriptionAddons),
+}));
+
+// ============================================================================
+// ADD-ON AND BUNDLE RELATIONS
+// ============================================================================
+
+export const addonsRelations = relations(addons, ({ many, one }) => ({
+	location: one(locations, {
+		fields: [addons.locationId],
+		references: [locations.id],
+	}),
+	planPriceOverrides: many(addonPlanPriceOverrides),
+	bundleComponents: many(bundleComponents),
+	subscriptionAddons: many(memberSubscriptionAddons),
+}));
+
+export const addonPlanPriceOverridesRelations = relations(addonPlanPriceOverrides, ({ one }) => ({
+	addon: one(addons, {
+		fields: [addonPlanPriceOverrides.addonId],
+		references: [addons.id],
+	}),
+	sourcePlanPricing: one(memberPlanPricing, {
+		fields: [addonPlanPriceOverrides.sourcePlanPricingId],
+		references: [memberPlanPricing.id],
+		relationName: "addonSourcePlanPricing",
+	}),
+	replacementPlanPricing: one(memberPlanPricing, {
+		fields: [addonPlanPriceOverrides.replacementPlanPricingId],
+		references: [memberPlanPricing.id],
+		relationName: "addonReplacementPlanPricing",
+	}),
+}));
+
+export const bundlesRelations = relations(bundles, ({ many, one }) => ({
+	location: one(locations, {
+		fields: [bundles.locationId],
+		references: [locations.id],
+	}),
+	components: many(bundleComponents),
+	purchases: many(bundlePurchases),
+}));
+
+export const bundleComponentsRelations = relations(bundleComponents, ({ one, many }) => ({
+	bundle: one(bundles, {
+		fields: [bundleComponents.bundleId],
+		references: [bundles.id],
+	}),
+	pricing: one(memberPlanPricing, {
+		fields: [bundleComponents.memberPlanPricingId],
+		references: [memberPlanPricing.id],
+	}),
+	addon: one(addons, {
+		fields: [bundleComponents.addonId],
+		references: [addons.id],
+	}),
+	targetSubscriptionComponent: one(bundleComponents, {
+		fields: [bundleComponents.targetSubscriptionComponentId],
+		references: [bundleComponents.id],
+		relationName: "bundleComponentTarget",
+	}),
+	addonComponents: many(bundleComponents, {
+		relationName: "bundleComponentTarget",
+	}),
+	subscriptionAddons: many(memberSubscriptionAddons),
+}));
+
+export const bundlePurchasesRelations = relations(bundlePurchases, ({ many, one }) => ({
+	bundle: one(bundles, {
+		fields: [bundlePurchases.bundleId],
+		references: [bundles.id],
+	}),
+	member: one(members, {
+		fields: [bundlePurchases.memberId],
+		references: [members.id],
+	}),
+	invoice: one(memberInvoices, {
+		fields: [bundlePurchases.invoiceId],
+		references: [memberInvoices.id],
+	}),
+	addonPurchases: many(memberSubscriptionAddons),
+}));
+
+export const memberSubscriptionAddonsRelations = relations(memberSubscriptionAddons, ({ one }) => ({
+	subscription: one(memberSubscriptions, {
+		fields: [memberSubscriptionAddons.memberSubscriptionId],
+		references: [memberSubscriptions.id],
+	}),
+	addon: one(addons, {
+		fields: [memberSubscriptionAddons.addonId],
+		references: [addons.id],
+	}),
+	bundlePurchase: one(bundlePurchases, {
+		fields: [memberSubscriptionAddons.bundlePurchaseId],
+		references: [bundlePurchases.id],
+	}),
+	bundleComponent: one(bundleComponents, {
+		fields: [memberSubscriptionAddons.bundleComponentId],
+		references: [bundleComponents.id],
+	}),
 }));
 
 
