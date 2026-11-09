@@ -58,7 +58,7 @@ export const memberReferrals = pgTable("member_referrals", {
 );
 
 export const memberContracts = pgTable("member_contracts", {
-    id: uuid("id").primaryKey().notNull().default(sql`uuid_base62()`),
+    id: text("id").primaryKey().notNull().default(sql`uuid_base62()`),
     memberId: text("member_id").notNull().references(() => members.id, { onDelete: "cascade" }),
     templateId: text("contract_id").notNull().references(() => contractTemplates.id, { onDelete: "cascade" }),
     locationId: text("location_id").notNull().references(() => locations.id, { onDelete: "cascade" }),
@@ -66,6 +66,8 @@ export const memberContracts = pgTable("member_contracts", {
     pdfFilename: text("pdf_filename"),
     signedOn: timestamp("signed_on", { withTimezone: true }),
     memberPlanId: text("member_plan_id"),
+    userAgent: text('user_agent'),
+    ipAddress: text('ip_address'),
     pricingId: text("pricing_id").references(() => memberPlanPricing.id, { onDelete: "set null" }),
     created: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updated: timestamp("updated_at", { withTimezone: true }),
