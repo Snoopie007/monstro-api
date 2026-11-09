@@ -1,7 +1,6 @@
 export * from "./accounts";
 export * from "./additionalFees";
 export * from "./achievements";
-export * from "./addonBundles";
 export * from "./ads";
 export * from "./attendances";
 export * from "./bots";
