@@ -1453,10 +1453,10 @@ var SiteScriptsAndEmbedsSchema = z34.object({
 import { z as z35 } from "zod";
 var PagePathSchema = z35.string().regex(/^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/);
 var RUNTIME_OWNED_PATH_SEGMENTS = new Set([
-  "account",
   "api",
   "auth",
   "blog",
+  "docs",
   "download",
   "legal",
   "member",
@@ -1919,7 +1919,6 @@ var PublicSiteConfigObjectSchema = z37.object({
   }).strict(),
   theme: SiteThemeSchema,
   headerAction: SiteHeaderActionSchema.optional(),
-  headerCta: SiteHeaderActionSchema.optional(),
   navigation: z37.array(NavigationItemSchema),
   footer: z37.object({
     credit: z37.string(),
@@ -1996,7 +1995,7 @@ var PublicSiteConfigSchema = PublicSiteConfigObjectSchema.superRefine((config, i
         path: ["locationConnections"]
       });
     }
-    for (let order = 0;order < config.locationConnections.length; order += 1) {
+    for (let order = 0; order < config.locationConnections.length; order += 1) {
       if (!displayOrders.has(order)) {
         issue.addIssue({
           code: "custom",
@@ -2245,7 +2244,7 @@ var PublicSiteConfigSchema = PublicSiteConfigObjectSchema.superRefine((config, i
     }
   }
   for (const [formIndex, form2] of config.forms.entries()) {
-    let checkLocationCondition = function(condition, path) {
+    let checkLocationCondition = function (condition, path) {
       if (condition?.field === FORM_LOCATION_FIELD && config.locationConnections && !connectedLocationIds.has(condition.equals)) {
         issue.addIssue({ code: "custom", message: `Form rule references an unconnected location: ${condition.equals}`, path });
       }
@@ -3712,7 +3711,7 @@ var PlansQuerySchema = z38.object({
   location: SiteLocationSlugSchema.optional(),
   locations: LocationListSchema.optional()
 }).strict();
-var DocumentSignatureRequestSchema = z38.object({ signature: z38.string().min(1).nullable().optional() }).strict();
+var DocumentSignatureRequestSchema = z38.object({ signature: z38.string().min(1) }).strict();
 var EnrollRequestSchema = z38.object({
   locationId: z38.string().min(1).optional(),
   attemptId: z38.string().min(1),
