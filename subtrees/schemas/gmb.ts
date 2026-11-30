@@ -3,6 +3,7 @@ import {
 	type AnyPgColumn,
 	boolean,
 	check,
+	date,
 	doublePrecision,
 	index,
 	integer,
@@ -19,6 +20,8 @@ import type {
 	GMBPostPhotoSource,
 	GMBPostStatus,
 	GMBProfile,
+	GMBReportMapPack,
+	GMBReportParts,
 	GMBScanDevice,
 	GMBScanStatus,
 } from "../types/gmb";
@@ -181,4 +184,27 @@ export const gmbPosts = pgTable(
 		),
 		check("gmb_posts_photo_source", sql`${t.photoSource} in ('upload', 'review', 'profile', 'quote')`),
 	],
+);
+
+/**
+ * One weekly report per profile (Pro). Workers scan every keyword on Monday and save the report on Sunday.
+ * TEMPORARY: the shape may change once plans and gating settle (which profiles get reports, keyword limits).
+ */
+export const gmbReports = pgTable(
+	"gmb_reports",
+	{
+		id: text("id").primaryKey().notNull().default(sql`uuid_base62('')`),
+		gmbId: text("gmb_id").notNull().references(() => gmb.id, { onDelete: "cascade" }),
+		/** Monday of the report's week, in the location's time zone (`yyyy-MM-dd`). */
+		weekStart: date("week_start").notNull(),
+		/** Map Pack numbers from the profile's keyword scans. */
+		mapPack: jsonb("map_pack").$type<GMBReportMapPack>().notNull(),
+		/** The other report parts (Google profile, website, AI engines, citations), filled in later. */
+		parts: jsonb("parts").$type<GMBReportParts>().notNull().default(sql`'{}'::jsonb`),
+		/** Overall score, once every part is real. */
+		score: doublePrecision("score"),
+		created: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+		updated: timestamp("updated_at", { withTimezone: true }),
+	},
+	(t) => [uniqueIndex("gmb_reports_gmb_week_uidx").on(t.gmbId, t.weekStart)],
 );

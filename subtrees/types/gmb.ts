@@ -507,17 +507,50 @@ export type GMBPerformance = {
 /** DB row for `gmb`. */
 export type GMBRecord = typeof gmb.$inferSelect;
 
-/** GET /gmb/profile — saved row plus live Google activity (never stored). */
+/** GET /gmb/profile — saved row. Live reviews, posts, photos, and performance are separate routes. */
 export type GMBProfileResponse = {
 	/** `locationAddon` is the Pro seat linked via `addonId`; null on the free tier. */
 	gmb: GMBRecord & { locationAddon: typeof locationAddons.$inferSelect | null };
-	reviews: GoogleReview[];
-	posts: GoogleLocalPost[];
-	photos: GoogleMediaItem[];
-	performance: GMBPerformance | null;
 };
 
 /** GET /gmb/posts — the auto-posts and the photo library. */
+/** Steven's rank buckets. A pin where the business isn't found within the scan depth counts as `100+`. */
+export const GMB_RANK_BUCKETS = ["1-3", "4-6", "7-10", "11-20", "21-99", "100+"] as const;
+export type GMBRankBucket = (typeof GMB_RANK_BUCKETS)[number];
+
+/** One keyword's row in a weekly report. */
+export type GMBReportKeyword = {
+	keywordId: string;
+	keyword: string;
+	/** Mean `visScore` of the keyword's scans, 0–100. */
+	vis: number | null;
+	/** Mean `avgRank` of the keyword's scans (a pin not found counts as 20). */
+	avgRank: number | null;
+	scanCount: number;
+	/** For the grid preview. */
+	latestScanId: string | null;
+};
+
+/**
+ * Map Pack numbers for one weekly report (`gmb_reports.map_pack`), from the profile's completed keyword scans.
+ * The +/- changes in the UI compare this with the previous week's report.
+ */
+export type GMBReportMapPack = {
+	/** Mean `visScore` of every scan, 0–100. */
+	vis: number | null;
+	/** Mean `avgRank` of every scan (a pin not found counts as 20). */
+	avgRank: number | null;
+	/** Mean rank of the pins where the business was found. */
+	arp: number | null;
+	/** Share of every scan's pins in each bucket, in percent. */
+	distribution: Array<{ label: GMBRankBucket; pct: number }>;
+	scanCount: number;
+	keywords: GMBReportKeyword[];
+};
+
+/** Scores 0–100 for the report's other parts. Empty until each part has real data. */
+export type GMBReportParts = Partial<Record<"gbp" | "website" | "aeo" | "citation", number>>;
+
 export type GMBPostsResponse = {
 	/** Owner's photo library, newest first. */
 	photos: GMBPostPhoto[];

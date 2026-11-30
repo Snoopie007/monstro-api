@@ -7,6 +7,7 @@ import { z } from "zod";
  * whose chain stopped, and queues one `gallery:next` per auto-post profile with photos waiting for the
  * profile's Photos section, at a random time that day.
  * Review replies: `reply:day` (daily) queues one `reply:next` per auto-reply profile at a random time that day.
+ * Reports (Pro): `scan:week` (Mondays) scans every keyword; `report:week` (Sundays) saves each profile's `gmb_reports` row.
  */
 export const GMB_QUEUE = "gmb";
 export const GMB_DRAFT_JOB = "post:draft";
@@ -15,6 +16,8 @@ export const GMB_SWEEP_JOB = "post:sweep";
 export const GMB_REPLY_DAY_JOB = "reply:day";
 export const GMB_REPLY_JOB = "reply:next";
 export const GMB_GALLERY_JOB = "gallery:next";
+export const GMB_SCAN_WEEK_JOB = "scan:week";
+export const GMB_REPORT_WEEK_JOB = "report:week";
 
 /** Default options of the gmb queue, in the API and the workers alike: 3 tries, a failed job kept a week. */
 export const GMB_JOB_OPTIONS = {
