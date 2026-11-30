@@ -20,6 +20,9 @@ import type {
 	GMBPostPhotoSource,
 	GMBPostStatus,
 	GMBProfile,
+	GMBAeoEngine,
+	GMBAeoMention,
+	GMBAeoStatus,
 	GMBReportMapPack,
 	GMBReportParts,
 	GMBScanDevice,
@@ -207,4 +210,33 @@ export const gmbReports = pgTable(
 		updated: timestamp("updated_at", { withTimezone: true }),
 	},
 	(t) => [uniqueIndex("gmb_reports_gmb_week_uidx").on(t.gmbId, t.weekStart)],
+);
+
+/**
+ * One AI engine's answer for a weekly report (Pro): workers ask the question on Monday and read the answer later.
+ * TEMPORARY: the shape may change once plans and gating settle.
+ */
+export const gmbAeoAnswers = pgTable(
+	"gmb_aeo_answers",
+	{
+		id: text("id").primaryKey().notNull().default(sql`uuid_base62('')`),
+		gmbId: text("gmb_id").notNull().references(() => gmb.id, { onDelete: "cascade" }),
+		engine: text("engine").$type<GMBAeoEngine>().notNull(),
+		/** The keyword the question was written for. */
+		keyword: text("keyword").notNull(),
+		question: text("question").notNull(),
+		status: text("status").$type<GMBAeoStatus>().notNull().default("pending"),
+		/** DataForSEO AI Optimization task id, set once the question is posted. */
+		taskId: text("task_id"),
+		/** The businesses the answer names, in order. */
+		mentions: jsonb("mentions").$type<GMBAeoMention[]>().notNull().default(sql`'[]'::jsonb`),
+		error: text("error"),
+		created: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+		completedAt: timestamp("completed_at", { withTimezone: true }),
+	},
+	(t) => [
+		index("gmb_aeo_answers_gmb_created_idx").on(t.gmbId, t.created.desc()),
+		check("gmb_aeo_answers_engine", sql`${t.engine} in ('chatgpt', 'gemini', 'claude')`),
+		check("gmb_aeo_answers_status", sql`${t.status} in ('pending', 'completed', 'failed')`),
+	],
 );

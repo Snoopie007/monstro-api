@@ -552,6 +552,21 @@ export type GMBReportMapPack = {
 	keywords: GMBReportKeyword[];
 };
 
+/** The AI engines a weekly report asks. */
+export const GMB_AEO_ENGINES = { chatgpt: "ChatGPT", gemini: "Gemini", claude: "Claude" } as const;
+export type GMBAeoEngine = keyof typeof GMB_AEO_ENGINES;
+export type GMBAeoStatus = "pending" | "completed" | "failed";
+/** One business an AI engine's answer named, in order. `yours` marks the profile's business. */
+export type GMBAeoMention = { rank: number; name: string; yours: boolean; phrase: string };
+
+/** The AI engine part of a weekly report: every engine is asked the same question. */
+export type GMBReportAeo = {
+	score: number;
+	keyword: string;
+	question: string;
+	answers: Array<{ engine: GMBAeoEngine; score: number; mentions: GMBAeoMention[] }>;
+};
+
 export type GMBReportGbpCheckKey = "reviews" | "completeness" | "keywordUse" | "postFrequency" | "photos" | "category";
 
 /**
@@ -618,8 +633,8 @@ export type GMBReportParts = {
 	website?: { score: number; hostname: string };
 	/** Google profile rubric (the admin audit's `gbp.ts`, across every keyword). */
 	gbp?: GMBReportGbp;
-	/** ChatGPT, Gemini and Claude. TODO: port the admin audit's AI step. */
-	aeo?: { score: number };
+	/** ChatGPT, Gemini and Claude: where each one's answer put the business. */
+	aeo?: GMBReportAeo;
 };
 
 export type GMBPostsResponse = {
