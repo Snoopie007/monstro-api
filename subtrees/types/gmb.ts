@@ -554,6 +554,19 @@ export type GMBReportMapPack = {
 
 export type GMBReportGbpCheckKey = "reviews" | "completeness" | "keywordUse" | "postFrequency" | "photos" | "category";
 
+/**
+ * Steven's Google profile rubric points (the admin audit's `gbp.ts`). Services (4) is left out, so a score scales these
+ * 96 points to 100. Workers score with them; the report page ranks its recommendations with them.
+ */
+export const GMB_REPORT_GBP_WEIGHTS: Record<GMBReportGbpCheckKey, number> = {
+	reviews: 35,
+	completeness: 25,
+	photos: 12,
+	category: 10,
+	keywordUse: 8,
+	postFrequency: 6,
+};
+
 /** One Google profile check. Good means full points. */
 export type GMBReportGbpCheck = { key: GMBReportGbpCheckKey; label: string; status: "Good" | "Need Work"; summary: string };
 
@@ -575,6 +588,9 @@ export type GMBReportGbp = {
 		photoTarget: number | null;
 		cadencePosts: number;
 		missingTopics: string[];
+		/** The primary category most of the top 3 rivals use. */
+		topCategory: string | null;
+		/** `topCategory` when it's already one of the profile's other categories. */
 		betterCategory: string | null;
 	};
 };
