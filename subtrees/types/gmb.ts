@@ -1,5 +1,5 @@
 import type { locationAddons } from "../schemas/addons";
-import type { gmb, gmbKeywordScans, gmbKeywords, gmbPostPhotos, gmbPosts } from "../schemas/gmb";
+import type { gmb, gmbKeywordScans, gmbKeywords, gmbPostPhotos, gmbPosts, gmbReports } from "../schemas/gmb";
 import type { GMBLocation } from "./other";
 
 /** Google `Money`: `units` is whole currency units, `nanos` is billionths. */
@@ -88,6 +88,10 @@ export type GMBPostCallToAction = {
 };
 export type GMBPost = typeof gmbPosts.$inferSelect;
 export type GMBPostPhoto = typeof gmbPostPhotos.$inferSelect;
+/** One weekly report (`gmb_reports`). `weekStart` is the week's Monday, `yyyy-MM-dd`. */
+export type GMBReport = typeof gmbReports.$inferSelect;
+/** A report and the week before it, for the +/- changes. `previous` is null for the first report. */
+export type GMBReportResponse = { gmbId: string; report: GMBReport; previous: GMBReport | null };
 
 export type GoogleLocalPost = {
 	/** Google's `accounts/…/localPosts/…` name, or unset until the post is published. */
@@ -547,6 +551,20 @@ export type GMBReportMapPack = {
 	scanCount: number;
 	keywords: GMBReportKeyword[];
 };
+
+/**
+ * The weekly report's parts and weights: Steven's five parts, from the admin audit's `score.ts`. Each part scores 0–100,
+ * and the report's score is the weighted mean of the parts it has, so a hidden part doesn't count as 0.
+ */
+export const GMB_REPORT_PART_WEIGHTS = {
+	mapPack: 35,
+	gbp: 25,
+	website: 20,
+	aeo: 12,
+	// Citations are hidden and left out of the score for now: nothing fills them yet (dummy in the admin audit too).
+	// citation: 8,
+} as const;
+export type GMBReportPart = keyof typeof GMB_REPORT_PART_WEIGHTS;
 
 /**
  * The report's other parts, each scored 0–100. A part that's missing is hidden on the report and left out of its score.
