@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { gmb, gmbKeywordScans, gmbKeywords } from "./gmb";
+import { gmb, gmbKeywordScans, gmbKeywords, gmbSettings } from "./gmb";
 import { locationAddons } from "./addons";
 import { workflows, workflowTriggers, workflowQueues, workflowLogs } from "./workflow";
 
@@ -1314,6 +1314,17 @@ export const gmbRelations = relations(gmb, ({ one, many }) => ({
         references: [locationAddons.id],
     }),
     keywords: many(gmbKeywords),
+    settings: one(gmbSettings, {
+        fields: [gmb.id],
+        references: [gmbSettings.gmbId],
+    }),
+}));
+
+export const gmbSettingsRelations = relations(gmbSettings, ({ one }) => ({
+    gmb: one(gmb, {
+        fields: [gmbSettings.gmbId],
+        references: [gmb.id],
+    }),
 }));
 
 export const gmbKeywordsRelations = relations(gmbKeywords, ({ one }) => ({

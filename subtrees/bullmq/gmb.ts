@@ -24,8 +24,6 @@ export const GMB_JOB_OPTIONS = {
 
 export const GMBDraftJobSchema = z.object({
     gmbId: z.string().trim().min(1),
-    /** `<photo_source>:<photo_ref>` to try last, e.g. the photo of a post the owner replaced. */
-    avoidPhotoKey: z.string().trim().min(1).optional(),
 }).strict();
 
 export const GMBPublishJobSchema = z.object({
@@ -49,10 +47,10 @@ export function gmbDraftJobId(gmbId: string, at = new Date()) {
 }
 
 /** Every draft is queued with this, from the API and the workers alike. */
-export function buildGMBDraftJob(gmbId: string, avoidPhotoKey?: string) {
+export function buildGMBDraftJob(gmbId: string) {
     return {
         name: GMB_DRAFT_JOB,
-        data: { gmbId, avoidPhotoKey } satisfies GMBDraftJobData,
+        data: { gmbId } satisfies GMBDraftJobData,
         opts: { jobId: gmbDraftJobId(gmbId) },
     };
 }

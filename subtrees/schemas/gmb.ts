@@ -46,10 +46,6 @@ export const gmb = pgTable(
 		profile: jsonb("profile").$type<GMBProfile>(),
 		/** Last Google profile pull; refreshed at most every 30 days. */
 		lastProfileCached: timestamp("last_profile_cached", { withTimezone: true }),
-		/** Pro: workers write and publish one post a day (`gmb_posts`). */
-		autoPost: boolean("auto_post").notNull().default(false),
-		/** Pro: workers reply to one 3–5 star review a day. */
-		autoReply: boolean("auto_reply").notNull().default(false),
 		created: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 		updated: timestamp("updated_at", { withTimezone: true }),
 	},
@@ -109,6 +105,20 @@ export const gmbKeywordScans = pgTable("gmb_keyword_scans", {
 	progress: integer("progress").notNull().default(0),
 	completedAt: timestamp("completed_at", { withTimezone: true }),
 	created: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Per-profile automation switches. One row per managed GMB. */
+export const gmbSettings = pgTable("gmb_settings", {
+	gmbId: text("gmb_id")
+		.primaryKey()
+		.notNull()
+		.references(() => gmb.id, { onDelete: "cascade" }),
+	/** Workers write and publish one post a day (`gmb_posts`). */
+	autoPost: boolean("auto_post").notNull().default(false),
+	/** Workers reply to one 3–5 star review a day. */
+	autoReply: boolean("auto_reply").notNull().default(false),
+	created: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+	updated: timestamp("updated_at", { withTimezone: true }),
 });
 
 /** Photos the owner uploads for auto-posts. Review photos are read from Google when a post is drafted. */

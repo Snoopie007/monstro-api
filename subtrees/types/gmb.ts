@@ -74,7 +74,7 @@ export type GoogleReview = {
 	reviewMediaItems?: Array<{ thumbnailUrl?: string; thumbnailLabel?: string; videoUrl?: string }>;
 };
 
-/** `scheduled` → `published` | `failed`; `canceled` when auto-post is turned off or the post is replaced. */
+/** `scheduled` → `published` | `failed`; `canceled` when auto-post is turned off or its review photo is gone. */
 export type GMBPostStatus = "scheduled" | "published" | "failed" | "canceled";
 /** `upload` = owner's photo library (`gmb_post_photos`); `review` = a photo from a Google review. */
 export type GMBPostPhotoSource = "upload" | "review";
@@ -87,7 +87,12 @@ export type GMBPost = typeof gmbPosts.$inferSelect;
 export type GMBPostPhoto = typeof gmbPostPhotos.$inferSelect;
 
 export type GoogleLocalPost = {
+	/** Google's `accounts/…/localPosts/…` name, or unset until the post is published. */
 	name?: string;
+	/** Our `gmb_posts.id` when this post was loaded from the database. */
+	id?: string;
+	/** Set for database posts. Live Google posts leave this unset. */
+	status?: GMBPostStatus;
 	summary?: string;
 	searchUrl?: string;
 	createTime?: string;
@@ -104,6 +109,14 @@ export type GoogleMediaItem = {
 	createTime?: string;
 	description?: string;
 	locationAssociation?: { category?: string };
+};
+
+/** One tile on the photos page, whether it came from the queue or Google. */
+export type PhotoItem = {
+	id: string;
+	src: string;
+	posted: boolean;
+	queued: boolean;
 };
 
 export const GMB_AUDIT_STATUSES = ["queued", "running", "completed", "failed"] as const;
@@ -501,17 +514,12 @@ export type GMBProfileResponse = {
 	performance: GMBPerformance | null;
 };
 
-/** GET /gmb/posts — the Pro automations' switches, the auto-post pipeline and the photo library. */
+/** GET /gmb/posts — the auto-posts and the photo library. */
 export type GMBPostsResponse = {
-	autoPost: boolean;
-	/** The daily review auto-reply (its switch is on the Reviews card). */
-	autoReply: boolean;
-	/** The post waiting to go out. A profile has at most one. */
-	scheduled: GMBPost | null;
-	/** Posts that didn't publish, newest first. */
-	failed: GMBPost[];
 	/** Owner's photo library, newest first. */
 	photos: GMBPostPhoto[];
+	/** Every auto-post for this profile, newest first. */
+	rows: GMBPost[];
 };
 
 /** Managed Google Business Profile. `profile` comes from the row select. */
