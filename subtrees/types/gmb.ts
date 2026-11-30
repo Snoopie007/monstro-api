@@ -552,6 +552,33 @@ export type GMBReportMapPack = {
 	keywords: GMBReportKeyword[];
 };
 
+export type GMBReportGbpCheckKey = "reviews" | "completeness" | "keywordUse" | "postFrequency" | "photos" | "category";
+
+/** One Google profile check. Good means full points. */
+export type GMBReportGbpCheck = { key: GMBReportGbpCheckKey; label: string; status: "Good" | "Need Work"; summary: string };
+
+/** The Google profile part of a weekly report: Steven's checklist and what decided each check. */
+export type GMBReportGbp = {
+	score: number;
+	checks: GMBReportGbpCheck[];
+	completeness: Array<{ label: string; filled: boolean }>;
+	rating: number;
+	reviewCount: number;
+	ratingDistribution: GMBRatingDistribution | null;
+	/** "120, 86, and 54 reviews", or "none found". */
+	competitorReviews: string;
+	/** Each check's points out of its weight, for the recommendations. */
+	points: Record<GMBReportGbpCheckKey, number>;
+	basis: {
+		missing: string[];
+		reviewTarget: number | null;
+		photoTarget: number | null;
+		cadencePosts: number;
+		missingTopics: string[];
+		betterCategory: string | null;
+	};
+};
+
 /**
  * The weekly report's parts and weights: Steven's five parts, from the admin audit's `score.ts`. Each part scores 0–100,
  * and the report's score is the weighted mean of the parts it has, so a hidden part doesn't count as 0.
@@ -573,8 +600,8 @@ export type GMBReportPart = keyof typeof GMB_REPORT_PART_WEIGHTS;
 export type GMBReportParts = {
 	/** Only when the profile's website is a live Monstro site, which scores near perfect. Other sites wait for the site crawl. */
 	website?: { score: number; hostname: string };
-	/** Google profile rubric. TODO: port `gbp.ts` from the admin audit. */
-	gbp?: { score: number };
+	/** Google profile rubric (the admin audit's `gbp.ts`, across every keyword). */
+	gbp?: GMBReportGbp;
 	/** ChatGPT, Gemini and Claude. TODO: port the admin audit's AI step. */
 	aeo?: { score: number };
 };
