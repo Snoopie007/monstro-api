@@ -199,9 +199,9 @@ export const gmbReports = pgTable(
 		weekStart: date("week_start").notNull(),
 		/** Map Pack numbers from the profile's keyword scans. */
 		mapPack: jsonb("map_pack").$type<GMBReportMapPack>().notNull(),
-		/** The other report parts (Google profile, website, AI engines, citations), filled in later. */
+		/** The other report parts (Google profile, website, AI engines); a missing part is hidden on the report. */
 		parts: jsonb("parts").$type<GMBReportParts>().notNull().default(sql`'{}'::jsonb`),
-		/** Overall score, once every part is real. */
+		/** Weighted mean of the parts the report has (citations left out for now). */
 		score: doublePrecision("score"),
 		created: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 		updated: timestamp("updated_at", { withTimezone: true }),

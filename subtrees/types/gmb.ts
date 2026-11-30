@@ -548,8 +548,18 @@ export type GMBReportMapPack = {
 	keywords: GMBReportKeyword[];
 };
 
-/** Scores 0–100 for the report's other parts. Empty until each part has real data. */
-export type GMBReportParts = Partial<Record<"gbp" | "website" | "aeo" | "citation", number>>;
+/**
+ * The report's other parts, each scored 0–100. A part that's missing is hidden on the report and left out of its score.
+ * Citations are hidden for now: nothing fills them yet.
+ */
+export type GMBReportParts = {
+	/** Only when the profile's website is a live Monstro site, which scores near perfect. Other sites wait for the site crawl. */
+	website?: { score: number; hostname: string };
+	/** Google profile rubric. TODO: port `gbp.ts` from the admin audit. */
+	gbp?: { score: number };
+	/** ChatGPT, Gemini and Claude. TODO: port the admin audit's AI step. */
+	aeo?: { score: number };
+};
 
 export type GMBPostsResponse = {
 	/** Owner's photo library, newest first. */
