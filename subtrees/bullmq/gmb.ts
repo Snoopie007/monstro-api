@@ -4,8 +4,8 @@ import { z } from "zod";
  * GMB automation jobs, all on one queue; workers run them.
  * Posts: the API queues `post:draft` when auto-post is turned on. A draft writes the next post and queues
  * its `post:publish`; publish posts it, then queues the next draft; `post:sweep` (daily) restarts profiles
- * whose chain stopped, and queues one `gallery:next` per Pro profile with photos waiting for the
- * profile's Photos section, at a random time that day. Gallery uploads don't depend on auto-post.
+ * whose chain stopped, and queues one `gallery:next` per auto-post profile with photos waiting for the
+ * profile's Photos section, at a random time that day.
  * Review replies: `reply:day` (daily) queues one `reply:next` per auto-reply profile at a random time that day.
  */
 export const GMB_QUEUE = "gmb";
