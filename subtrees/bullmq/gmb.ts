@@ -4,7 +4,8 @@ import { z } from "zod";
  * GMB automation jobs, all on one queue; workers run them.
  * Posts: the API queues `post:draft` when auto-post is turned on. A draft writes the next post and queues
  * its `post:publish`; publish posts it, then queues the next draft; `post:sweep` (daily) restarts profiles
- * whose chain stopped.
+ * whose chain stopped, and queues one `gallery:next` per Pro profile with photos waiting for the
+ * profile's Photos section, at a random time that day. Gallery uploads don't depend on auto-post.
  * Review replies: `reply:day` (daily) queues one `reply:next` per auto-reply profile at a random time that day.
  */
 export const GMB_QUEUE = "gmb";
@@ -13,6 +14,7 @@ export const GMB_PUBLISH_JOB = "post:publish";
 export const GMB_SWEEP_JOB = "post:sweep";
 export const GMB_REPLY_DAY_JOB = "reply:day";
 export const GMB_REPLY_JOB = "reply:next";
+export const GMB_GALLERY_JOB = "gallery:next";
 
 /** Default options of the gmb queue, in the API and the workers alike: 3 tries, a failed job kept a week. */
 export const GMB_JOB_OPTIONS = {
@@ -37,6 +39,12 @@ export const GMBReplyJobSchema = z.object({
 export type GMBDraftJobData = z.infer<typeof GMBDraftJobSchema>;
 export type GMBPublishJobData = z.infer<typeof GMBPublishJobSchema>;
 export type GMBReplyJobData = z.infer<typeof GMBReplyJobSchema>;
+
+export const GMBGalleryJobSchema = z.object({
+    gmbId: z.string().trim().min(1),
+}).strict();
+
+export type GMBGalleryJobData = z.infer<typeof GMBGalleryJobSchema>;
 
 /**
  * A draft still waiting isn't queued twice in a day (UTC). The date is there because a failed draft
@@ -64,7 +72,12 @@ export function gmbReplyJobId(gmbId: string, localDate: string) {
     return `gmb-reply-${gmbId}-${localDate}`;
 }
 
-/** One key per photo across uploads and review photos, from gmb_posts.photo_source + photo_ref. */
+/** One gallery upload job per profile per local date (`yyyy-MM-dd`): at most one photo a day. */
+export function gmbGalleryJobId(gmbId: string, localDate: string) {
+    return `gmb-gallery-${gmbId}-${localDate}`;
+}
+
+/** One key per photo across every post photo source, from gmb_posts.photo_source + photo_ref. */
 export function gmbPhotoKey(source: string, ref: string) {
     return `${source}:${ref}`;
 }

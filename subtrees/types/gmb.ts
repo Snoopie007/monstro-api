@@ -76,8 +76,11 @@ export type GoogleReview = {
 
 /** `scheduled` → `published` | `failed`; `canceled` when auto-post is turned off or its review photo is gone. */
 export type GMBPostStatus = "scheduled" | "published" | "failed" | "canceled";
-/** `upload` = owner's photo library (`gmb_post_photos`); `review` = a photo from a Google review. */
-export type GMBPostPhotoSource = "upload" | "review";
+/**
+ * `upload` = owner's photo library (`gmb_post_photos`); `review` = a photo from a Google review;
+ * `profile` = a photo already in the profile's Google Photos; `quote` = a generated image of a review quote.
+ */
+export type GMBPostPhotoSource = "upload" | "review" | "profile" | "quote";
 export type GMBPostCallToAction = {
 	actionType: "LEARN_MORE" | "BOOK" | "SIGN_UP" | "CALL";
 	/** Unset for `CALL`. */

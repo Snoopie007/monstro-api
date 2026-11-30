@@ -188,6 +188,12 @@ function businessDetails({ profile, keywords }: GMBPostContext) {
 
 function photoNote({ source, reviewComment }: GMBPostWriterPhoto) {
     if (source === "upload") return "The owner uploaded this photo.";
+    if (source === "profile") return "This photo is already on the business's Google profile.";
+    if (source === "quote") {
+        const note = "The image is a quote from a customer review on a plain background, not a photo. Don't describe it; open with what the customer valued and tie it to what the business does.";
+
+        return reviewComment ? `${note} The review said:\n${reviewComment}` : note;
+    }
 
     return reviewComment
         ? `The photo came from a customer review. The review said:\n${reviewComment}`

@@ -128,6 +128,14 @@ export const gmbPostPhotos = pgTable(
 		id: text("id").primaryKey().notNull().default(sql`uuid_base62('')`),
 		gmbId: text("gmb_id").notNull().references(() => gmb.id, { onDelete: "cascade" }),
 		url: text("url").notNull(),
+		// TEMPORARY: gallery upload state (the workers add one queued photo a day to the profile's Photos).
+		// It may move once the gads UI refactor settles how owners manage photos.
+		/** Google's `accounts/../locations/../media/..` name once the photo is in the profile's Photos. */
+		googleMediaName: text("google_media_name"),
+		/** When the photo went to the profile's Photos. Null while it is queued. */
+		galleryUploadedAt: timestamp("gallery_uploaded_at", { withTimezone: true }),
+		/** Why Google refused the photo. A photo with an error leaves the queue. */
+		galleryError: text("gallery_error"),
 		created: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 	},
 	(t) => [index("gmb_post_photos_gmb_id_idx").on(t.gmbId)],
@@ -148,7 +156,10 @@ export const gmbPosts = pgTable(
 		/** Every post has a photo. */
 		photoUrl: text("photo_url").notNull(),
 		photoSource: text("photo_source").$type<GMBPostPhotoSource>().notNull(),
-		/** Which photo. upload: `gmb_post_photos.id`; review: `<review name>#<media index>`. Published posts are the record of used photos. */
+		/**
+		 * Which photo. upload: `gmb_post_photos.id`; review: `<review name>#<media index>`; profile: Google's media name;
+		 * quote: the quoted review's name. Published posts are the record of used photos and quotes.
+		 */
 		photoRef: text("photo_ref").notNull(),
 		scheduledFor: timestamp("scheduled_for", { withTimezone: true }).notNull(),
 		publishedAt: timestamp("published_at", { withTimezone: true }),
@@ -168,6 +179,6 @@ export const gmbPosts = pgTable(
 			"gmb_posts_status",
 			sql`${t.status} in ('scheduled', 'published', 'failed', 'canceled')`,
 		),
-		check("gmb_posts_photo_source", sql`${t.photoSource} in ('upload', 'review')`),
+		check("gmb_posts_photo_source", sql`${t.photoSource} in ('upload', 'review', 'profile', 'quote')`),
 	],
 );
