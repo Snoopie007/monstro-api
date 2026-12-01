@@ -113,7 +113,11 @@ export const gmbKeywordScans = pgTable("gmb_keyword_scans", {
 	created: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** Per-profile automation switches. One row per managed GMB. */
+/**
+ * Per-profile automation switches. One row per managed GMB.
+ * UNUSED: the plan decides now (Pro = auto-post and auto-reply on, free = off), so nothing reads or writes this.
+ * Kept for a per-profile off switch later; drop it if that never comes.
+ */
 export const gmbSettings = pgTable("gmb_settings", {
 	gmbId: text("gmb_id")
 		.primaryKey()

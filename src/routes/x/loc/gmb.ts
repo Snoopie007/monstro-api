@@ -2,39 +2,15 @@ import { Elysia } from "elysia";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/db";
-import { gmbQueue } from "@/queues";
-import { buildGMBDraftJob } from "@/subtrees/bullmq";
-import { gmb, gmbPostPhotos, gmbPosts, gmbSettings, integrations } from "@/subtrees/schemas";
-import { AddonStatus, type GMBPost } from "@/subtrees/types";
+import { gmb, gmbPostPhotos, gmbPosts } from "@/subtrees/schemas";
+import type { GMBPost } from "@/subtrees/types";
 import { loadPostContext, writeGMBPost } from "@/subtrees/utils/server/gmbPostWriter";
-
-const ToggleSchema = z.object({ enabled: z.boolean() }).strict();
 
 /** `photoId`: write for this library photo instead of the post's own. */
 const PostRewriteSchema = z.object({ photoId: z.string().trim().min(1).optional() }).strict();
 
 const NOT_SCHEDULED = { error: "This post is no longer scheduled", code: "POST_NOT_SCHEDULED" };
 const PHOTO_NOT_FOUND = { error: "Photo not found" };
-
-/**
- * Why a Pro automation can't be turned on, or null when it can.
- * Workers repeat this check on every run (`loadGMBAutomation` in mworkers src/jobs/gmb/automation.ts).
- */
-async function automationBlocker(gmbRow: { locationId: string; locationAddon: { status: AddonStatus } | null }) {
-    if (gmbRow.locationAddon?.status !== AddonStatus.ACTIVE) {
-        return { status: 403, body: { error: "This is part of GMB Pro", code: "PRO_REQUIRED" } } as const;
-    }
-
-    const integration = await db.query.integrations.findFirst({
-        where: and(eq(integrations.locationId, gmbRow.locationId), eq(integrations.service, "gmb")),
-        columns: { id: true },
-    });
-    if (!integration) {
-        return { status: 400, body: { error: "Reconnect Google Business Profile first", code: "GMB_NOT_CONNECTED" } } as const;
-    }
-
-    return null;
-}
 
 /** A library photo in gmb_posts' column shape, so a post can take it as is. */
 async function libraryPhoto(gmbId: string, photoId: string): Promise<Pick<GMBPost, "photoUrl" | "photoSource" | "photoRef"> | undefined> {
@@ -47,19 +23,9 @@ async function libraryPhoto(gmbId: string, photoId: string): Promise<Pick<GMBPos
 }
 
 /**
- * Saves one automation switch. A profile has no gmb_settings row until a switch is first used.
- * `writer` is the db, or the transaction the save runs in.
- */
-function saveSwitch(writer: Pick<typeof db, "insert">, gmbId: string, values: { autoPost: boolean } | { autoReply: boolean }) {
-    return writer.insert(gmbSettings)
-        .values({ gmbId, ...values })
-        .onConflictDoUpdate({ target: gmbSettings.gmbId, set: { ...values, updated: new Date() } });
-}
-
-/**
- * GMB automations for the vendor portal (Pro). Workers (src/jobs/gmb) do the work:
- * one AI post a day, and one AI reply a day to a 3–5 star review.
- * The vendor app edits posts and the photo library itself; these routes need the queue or the AI writer.
+ * GMB automations for the vendor portal. Workers (src/jobs/gmb) do the work for every Pro profile, with no switch:
+ * one AI post a day, and one AI reply a day to a 3–5 star review. Free profiles get neither.
+ * The vendor app edits posts and the photo library itself; these routes need the AI writer.
  */
 export const xGmb = new Elysia({ prefix: "/gmb" })
     .resolve(async ({ params, status }) => {
@@ -68,54 +34,10 @@ export const xGmb = new Elysia({ prefix: "/gmb" })
         const gmbRow = await db.query.gmb.findFirst({
             where: eq(gmb.locationId, lid),
             columns: { id: true, locationId: true, profile: true },
-            with: { locationAddon: { columns: { status: true } } },
         });
         if (!gmbRow) return status(404, { error: "Connect a Google Business Profile first", code: "GMB_NOT_FOUND" });
 
         return { lid, gmbRow };
-    })
-
-    // ---- Automation switches ----
-
-    // On: queues the first draft. Off: cancels the scheduled post.
-    .put("/auto-post", async ({ body, gmbRow, status }) => {
-        const parsed = ToggleSchema.safeParse(body);
-        if (!parsed.success) return status(400, { error: "Invalid request" });
-
-        if (!parsed.data.enabled) {
-            await db.transaction(async (tx) => {
-                await saveSwitch(tx, gmbRow.id, { autoPost: false });
-                // The publish job re-reads the row, so a canceled post is never sent.
-                await tx.update(gmbPosts)
-                    .set({ status: "canceled", error: "Auto-post was turned off", updated: new Date() })
-                    .where(and(eq(gmbPosts.gmbId, gmbRow.id), eq(gmbPosts.status, "scheduled")));
-            });
-
-            return { autoPost: false };
-        }
-
-        const blocked = await automationBlocker(gmbRow);
-        if (blocked) return status(blocked.status, blocked.body);
-
-        await saveSwitch(db, gmbRow.id, { autoPost: true });
-        const job = buildGMBDraftJob(gmbRow.id);
-        await gmbQueue.add(job.name, job.data, job.opts);
-
-        return { autoPost: true };
-    })
-    // The workers' daily run (06:00 UTC) picks the profile up, so the first reply goes out the next day.
-    .put("/auto-reply", async ({ body, gmbRow, status }) => {
-        const parsed = ToggleSchema.safeParse(body);
-        if (!parsed.success) return status(400, { error: "Invalid request" });
-
-        if (parsed.data.enabled) {
-            const blocked = await automationBlocker(gmbRow);
-            if (blocked) return status(blocked.status, blocked.body);
-        }
-
-        await saveSwitch(db, gmbRow.id, { autoReply: parsed.data.enabled });
-
-        return { autoReply: parsed.data.enabled };
     })
 
     // ---- Scheduled post ----

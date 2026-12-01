@@ -74,7 +74,7 @@ export type GoogleReview = {
 	reviewMediaItems?: Array<{ thumbnailUrl?: string; thumbnailLabel?: string; videoUrl?: string }>;
 };
 
-/** `scheduled` → `published` | `failed`; `canceled` when auto-post is turned off or its review photo is gone. */
+/** `scheduled` → `published` | `failed`; `canceled` when the profile isn't Pro anymore or its review photo is gone. */
 export type GMBPostStatus = "scheduled" | "published" | "failed" | "canceled";
 /**
  * `upload` = owner's photo library (`gmb_post_photos`); `review` = a photo from a Google review;

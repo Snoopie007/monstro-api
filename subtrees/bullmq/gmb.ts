@@ -2,11 +2,12 @@ import { z } from "zod";
 
 /**
  * GMB automation jobs, all on one queue; workers run them.
- * Posts: the API queues `post:draft` when auto-post is turned on. A draft writes the next post and queues
- * its `post:publish`; publish posts it, then queues the next draft; `post:sweep` (daily) restarts profiles
- * whose chain stopped, and queues one `gallery:next` per auto-post profile with photos waiting for the
- * profile's Photos section, at a random time that day.
- * Review replies: `reply:day` (daily) queues one `reply:next` per auto-reply profile at a random time that day.
+ * Every automation runs for each Pro profile (active seat) and none for free ones; there's no switch.
+ * Posts: `post:sweep` (daily) queues `post:draft` for each Pro profile with no scheduled post (a new Pro profile, or
+ * a chain that stopped). A draft writes the next post and queues its `post:publish`; publish posts it, then queues
+ * the next draft. The sweep also queues one `gallery:next` per Pro profile with photos waiting for the profile's
+ * Photos section, at a random time that day.
+ * Review replies: `reply:day` (daily) queues one `reply:next` per Pro profile at a random time that day.
  * Reports (Pro): `scan:week` (Mondays) scans every keyword and asks the AI engines, queuing one `aeo:read` per answer;
  * `report:week` (Sundays) saves each profile's `gmb_reports` row.
  */
