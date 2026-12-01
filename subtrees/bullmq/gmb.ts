@@ -8,9 +8,10 @@ import { z } from "zod";
  * the next draft. The sweep also queues one `gallery:next` per Pro profile with photos waiting for the profile's
  * Photos section, at a random time that day.
  * Review replies: `reply:day` (daily) queues one `reply:next` per Pro profile at a random time that day.
- * Reports (Pro): `scan:week` (Mondays) scans every keyword and asks the AI engines, queuing one `aeo:read` per answer;
- * `report:week` (Sundays) saves each profile's `gmb_reports` row. `report:first` (every minute) saves the first report
- * of any profile, free or Pro, as soon as its first keyword scan finishes.
+ * Reports (Pro): `scan:week` (Mondays) scans every keyword and queues one `aeo:ask` per profile, which asks the AI
+ * engines live; `report:week` (Sundays) saves each profile's `gmb_reports` row. `report:first` (every minute) saves the
+ * first report of any profile, free or Pro, once its first keyword scan finishes: it queues the profile's `aeo:ask`
+ * and waits for those answers.
  */
 export const GMB_QUEUE = "gmb";
 export const GMB_DRAFT_JOB = "post:draft";
@@ -22,7 +23,7 @@ export const GMB_GALLERY_JOB = "gallery:next";
 export const GMB_SCAN_WEEK_JOB = "scan:week";
 export const GMB_REPORT_WEEK_JOB = "report:week";
 export const GMB_REPORT_FIRST_JOB = "report:first";
-export const GMB_AEO_READ_JOB = "aeo:read";
+export const GMB_AEO_ASK_JOB = "aeo:ask";
 
 /** Default options of the gmb queue, in the API and the workers alike: 3 tries, a failed job kept a week. */
 export const GMB_JOB_OPTIONS = {
@@ -54,13 +55,24 @@ export const GMBGalleryJobSchema = z.object({
 
 export type GMBGalleryJobData = z.infer<typeof GMBGalleryJobSchema>;
 
-/** Reads one AI engine's answer (`gmb_aeo_answers.id`). `checks` counts the reads so far, to give up on a stuck task. */
-export const GMBAeoReadJobSchema = z.object({
-    answerId: z.string().trim().min(1),
-    checks: z.number().int().min(0).default(0),
+/** Asks the AI engines about one profile (`gmb.id`) and saves their answers. */
+export const GMBAeoAskJobSchema = z.object({
+    gmbId: z.string().trim().min(1),
 }).strict();
 
-export type GMBAeoReadJobData = z.infer<typeof GMBAeoReadJobSchema>;
+export type GMBAeoAskJobData = z.infer<typeof GMBAeoAskJobSchema>;
+
+/**
+ * One ask per profile per day (UTC), so a first report's ask and a Monday ask on the same day share a job. The date
+ * is there because a failed job is kept a week.
+ */
+export function buildGMBAeoAskJob(gmbId: string, at = new Date()) {
+    return {
+        name: GMB_AEO_ASK_JOB,
+        data: { gmbId } satisfies GMBAeoAskJobData,
+        opts: { jobId: `gmb-aeo-ask-${gmbId}-${at.toISOString().slice(0, 10)}` },
+    };
+}
 
 /**
  * A draft still waiting isn't queued twice in a day (UTC). The date is there because a failed draft
