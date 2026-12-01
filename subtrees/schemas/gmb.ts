@@ -32,9 +32,9 @@ import { locationAddons } from "./addons";
 import { locations } from "./locations";
 
 /**
- * Managed Google Business Profile.
- * `addonId` null = free/standard (Google APIs only).
- * `addonId` set = Pro seat (DataForSEO insights + keyword scans).
+ * Managed Google Business Profile, one per location. `addonId` is the location's GMB seat (`location_addons`), free or
+ * Pro; its plan decides which (`isGMBPro`). Made with the seat as `pending:<locationId>` until the owner picks their
+ * Google listing, which fills in `googleLocationName` (`locations/…`), the cid and the profile.
  */
 export const gmb = pgTable(
 	"gmb",

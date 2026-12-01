@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
-import { check, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { check, index, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { locations } from "./locations";
-import { AddonStatus, type AddonType } from "../types/addon";
+import { AddonPlan, AddonStatus, type AddonType } from "../types/addon";
 
 
 
@@ -12,6 +12,8 @@ export const locationAddons = pgTable("location_addons", {
 		.notNull()
 		.references(() => locations.id, { onDelete: "cascade" }),
 	addon: text("addon").$type<AddonType>().notNull(),
+	/** The GMB plan (`AddonPlan`): 5 is free, 6 is Pro. */
+	plan: integer("plan").$type<AddonPlan>().notNull().default(AddonPlan.FREE),
 	status: text("status")
 		.$type<AddonStatus>()
 		.notNull()

@@ -515,10 +515,9 @@ export type GMBPerformance = {
 /** DB row for `gmb`. */
 export type GMBRecord = typeof gmb.$inferSelect;
 
-/** GET /gmb/profile — saved row. Live reviews, posts, photos, and performance are separate routes. */
-export type GMBProfileResponse = {
-	/** `locationAddon` is the Pro seat linked via `addonId`; null on the free tier. */
-	gmb: GMBRecord & { locationAddon: typeof locationAddons.$inferSelect | null };
+/** GET /gmb — saved row. `locationAddon` is the seat; null when none is linked. */
+export type GMBProfileResponse = GMBRecord & {
+	locationAddon: typeof locationAddons.$inferSelect | null;
 };
 
 /** GET /gmb/posts — the auto-posts and the photo library. */

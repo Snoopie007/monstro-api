@@ -2,7 +2,8 @@ import { z } from "zod";
 
 /**
  * GMB automation jobs, all on one queue; workers run them.
- * Every automation runs for each Pro profile (active seat) and none for free ones; there's no switch.
+ * Every automation runs for each Pro profile (`isGMBPro`: an active seat on the Pro plan) and none for free ones;
+ * there's no switch. Jobs that call Google skip a profile until its owner picks their Google listing.
  * Posts: `post:sweep` (daily) queues `post:draft` for each Pro profile with no scheduled post (a new Pro profile, or
  * a chain that stopped). A draft writes the next post and queues its `post:publish`; publish posts it, then queues
  * the next draft. The sweep also queues one `gallery:next` per Pro profile with photos waiting for the profile's
