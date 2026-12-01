@@ -9,7 +9,8 @@ import { z } from "zod";
  * Photos section, at a random time that day.
  * Review replies: `reply:day` (daily) queues one `reply:next` per Pro profile at a random time that day.
  * Reports (Pro): `scan:week` (Mondays) scans every keyword and asks the AI engines, queuing one `aeo:read` per answer;
- * `report:week` (Sundays) saves each profile's `gmb_reports` row.
+ * `report:week` (Sundays) saves each profile's `gmb_reports` row. `report:first` (every minute) saves the first report
+ * of any profile, free or Pro, as soon as its first keyword scan finishes.
  */
 export const GMB_QUEUE = "gmb";
 export const GMB_DRAFT_JOB = "post:draft";
@@ -20,6 +21,7 @@ export const GMB_REPLY_JOB = "reply:next";
 export const GMB_GALLERY_JOB = "gallery:next";
 export const GMB_SCAN_WEEK_JOB = "scan:week";
 export const GMB_REPORT_WEEK_JOB = "report:week";
+export const GMB_REPORT_FIRST_JOB = "report:first";
 export const GMB_AEO_READ_JOB = "aeo:read";
 
 /** Default options of the gmb queue, in the API and the workers alike: 3 tries, a failed job kept a week. */
