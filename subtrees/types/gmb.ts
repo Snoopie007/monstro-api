@@ -90,8 +90,12 @@ export type GMBPost = typeof gmbPosts.$inferSelect;
 export type GMBPostPhoto = typeof gmbPostPhotos.$inferSelect;
 /** One weekly report (`gmb_reports`). `weekStart` is the week's Monday, `yyyy-MM-dd`. */
 export type GMBReport = typeof gmbReports.$inferSelect;
-/** A report and the week before it, for the +/- changes. `previous` is null for the first report. */
-export type GMBReportResponse = { gmbId: string; report: GMBReport; previous: GMBReport | null };
+/** One saved week, for the report's week picker. */
+export type GMBReportWeek = Pick<GMBReport, "id" | "weekStart" | "score">;
+/**
+ * A report, the week before it (for the +/- changes; null for the first report), and every saved week, newest first.
+ */
+export type GMBReportResponse = { gmbId: string; report: GMBReport; previous: GMBReport | null; weeks: GMBReportWeek[] };
 
 export type GoogleLocalPost = {
 	/** Google's `accounts/…/localPosts/…` name, or unset until the post is published. */
