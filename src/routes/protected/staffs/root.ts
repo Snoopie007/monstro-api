@@ -10,6 +10,12 @@ export const staffsRoutes = new Elysia({ prefix: "/staff" })
         app.patch("/setup/completed", async ({ params, status }) => {
             const { staffId } = params;
 
+            const isVendor = staffId.startsWith("vdr_");
+
+            // by pass vendor setup completion
+            if (isVendor) {
+                return status(200, { message: "Setup completed" });
+            }
             try {
                 const staff = await db.update(staffs).set({
                     installedStaffApp: true

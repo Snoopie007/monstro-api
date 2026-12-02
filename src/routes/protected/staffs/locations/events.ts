@@ -9,10 +9,21 @@ import { randomUUID } from "node:crypto";
 import type { AuthContext } from "@/middlewares/AuthMW";
 import { canAccessLocation } from "@/utils/locationAccess";
 
-// A staff ID in the URL is not proof that the caller owns that staff account.
+// A staff/vendor ID in the URL is not proof that the caller owns that account.
 async function canRegisterAsStaff(actor: AuthContext, staffId: string, locationId: string) {
     if (actor.isServiceRole === true) return true;
     if (!actor.userId) return false;
+
+    const isVendor = staffId.startsWith("vdr_");
+    if (isVendor) {
+        const vendor = await db.query.vendors.findFirst({
+            where: (row, { eq }) => eq(row.id, staffId),
+            columns: { userId: true },
+        });
+        if (!vendor || vendor.userId !== actor.userId) return false;
+        return (await canAccessLocation(locationId, staffId)).allowed;
+    }
+
     const staff = await db.query.staffs.findFirst({
         where: (row, { eq }) => eq(row.id, staffId),
         columns: { userId: true },
@@ -45,7 +56,7 @@ export async function locationEventRoutes(app: Elysia) {
         const { upcomingOnly } = query;
         try {
             const events = await db.query.locationEvents.findMany({
-                where: (locationEvents, { eq, and, gte }) => and(
+                where: (locationEvents, { eq, and }) => and(
                     eq(locationEvents.locationId, lid),
                     eq(locationEvents.status, "published"),
                 ),
@@ -89,11 +100,13 @@ export async function locationEventRoutes(app: Elysia) {
         });
         app.post('/register/free', async (context) => {
             const { params, body, status } = context;
-            if (!(await canRegisterAsStaff(context as typeof context & AuthContext, params.staffId, params.lid))) {
+            const { staffId, lid, eventId } = params;
+
+            const { mid, ticketId } = body;
+            const isVendor = staffId.startsWith("vdr_");
+            if (isVendor && !(await canRegisterAsStaff(context as typeof context & AuthContext, staffId, lid))) {
                 return status(403, { error: "Cannot register members at this location" });
             }
-            const { eventId, lid } = params;
-            const { mid, ticketId } = body;
 
             try {
                 const registration = await handleFreeEventRegistration({

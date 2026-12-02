@@ -48,38 +48,69 @@ async function findOrCreateLocationChat(
     return created.id;
 }
 
+const locationColumns = {
+    id: true,
+    name: true,
+    address: true,
+    city: true,
+    state: true,
+    postalCode: true,
+} as const;
+
+const locationStateColumns = {
+    locationState: {
+        columns: {
+            locationId: true,
+            status: true,
+        },
+    },
+} as const;
+
 export const staffLocationsRoutes = new Elysia({ prefix: "/locations" })
     .get("/", async ({ params, status }) => {
         const { staffId } = params;
+        const isVendor = staffId.startsWith("vdr_");
+
         try {
+            if (isVendor) {
+                const vendor = await db.query.vendors.findFirst({
+                    where: (v, { eq }) => eq(v.id, staffId),
+                    columns: { id: true, userId: true },
+                    with: {
+                        locations: {
+                            columns: locationColumns,
+                            with: locationStateColumns,
+                        },
+                    },
+                });
+
+                if (!vendor) {
+                    return status(404, { error: "Vendor not found" });
+                }
+
+                const locations = await Promise.all(
+                    vendor.locations.map(async (location) => {
+                        const chatId = await findOrCreateLocationChat(
+                            location.id,
+                            location.name,
+                            vendor.userId,
+                        );
+                        return { ...location, chatId };
+                    }),
+                );
+
+                return status(200, locations);
+            }
+
             const staff = await db.query.staffs.findFirst({
-                where: (s, { eq, and }) => and(
-                    eq(s.id, staffId),
-                ),
-                columns: {
-                    id: true,
-                    userId: true,
-                },
+                where: (s, { eq }) => eq(s.id, staffId),
+                columns: { id: true, userId: true },
                 with: {
                     staffLocations: {
                         with: {
                             location: {
-                                columns: {
-                                    id: true,
-                                    name: true,
-                                    address: true,
-                                    city: true,
-                                    state: true,
-                                    postalCode: true,
-                                },
-                                with: {
-                                    locationState: {
-                                        columns: {
-                                            locationId: true,
-                                            status: true,
-                                        },
-                                    },
-                                },
+                                columns: locationColumns,
+                                with: locationStateColumns,
                             },
                         },
                     },

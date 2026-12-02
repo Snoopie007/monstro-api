@@ -29,6 +29,10 @@ export async function staffLogin(app: Elysia) {
                 with: {
                     user: {
                         columns: USER_AUTH_COLUMNS,
+                        with: {
+                            vendor: { columns: { id: true, firstName: true, lastName: true, email: true, phone: true } },
+                            staff: { columns: { id: true, firstName: true, lastName: true, email: true, phone: true, installedStaffApp: true } },
+                        },
                     }
                 },
             });
@@ -49,35 +53,28 @@ export async function staffLogin(app: Elysia) {
                 return status(400, { message: "Invalid email or password." })
             }
 
-            const staff = await db.query.staffs.findFirst({
-                where: (staff, { eq }) => eq(staff.userId, account.userId),
-                columns: {
-                    id: true,
-                    firstName: true,
-                    lastName: true,
-                    email: true,
-                    phone: true,
-                    installedStaffApp: true,
-                },
-            });
 
-            if (!staff) {
-                return status(404, { message: "Staff record not found." })
+            const { vendor, staff } = account.user;
+
+            if (!vendor && !staff) {
+                return status(404, { message: "User not found." })
             }
 
             const { isChild, ...user } = account.user;
             const data = {
                 ...user,
-                ...staff,
+                firstName: staff?.firstName || vendor?.firstName,
+                lastName: staff?.lastName || vendor?.lastName,
+                email: staff?.email || vendor?.email,
+                phone: staff?.phone || vendor?.phone,
                 id: user.id,
-                staffId: staff.id,
+                staffId: staff?.id || vendor?.id,
             };
 
             const { accessToken, refreshToken, expires } = await generateMobileToken({
-                staffId: staff.id,
+                staffId: staff?.id || vendor?.id,
                 userId: user?.id,
                 email: user.email,
-
             });
 
             return status(200, {
@@ -85,8 +82,7 @@ export async function staffLogin(app: Elysia) {
                 refreshToken,
                 expires,
                 user: data,
-
-                setupCompleted: staff.installedStaffApp
+                setupCompleted: vendor ? true : Boolean(staff?.installedStaffApp),
             })
         } catch (error) {
             console.error("Error in mobile login:", error);

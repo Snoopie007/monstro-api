@@ -20,7 +20,7 @@ export async function staffRefreshToken(app: Elysia) {
         try {
             const authSecret = new TextEncoder().encode(process.env.AUTH_SECRET);
             const { payload } = await jwtVerify(token, authSecret);
-            console.log(payload);
+
             const { staffId, userId, email } = payload as { staffId: string, userId: string, email: string };
             const { accessToken, refreshToken, expires } = await generateMobileToken({
                 staffId: staffId,
