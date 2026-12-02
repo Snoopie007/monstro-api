@@ -975,6 +975,12 @@ var OrderedContentSchema = z31.object({
   visible: z31.boolean().default(true),
   order: z31.number().int().optional()
 });
+var DEFAULT_PROGRAM_DETAIL_CTA = {
+  label: "See Pricing",
+  href: "/pricing",
+  external: false,
+  variant: "primary"
+};
 var SiteProgramSchema = OrderedContentSchema.extend({
   slug: SlugSchema,
   name: z31.string().min(1),
@@ -990,7 +996,8 @@ var SiteProgramSchema = OrderedContentSchema.extend({
     description: z31.string().min(1),
     image: SiteImageSchema.optional(),
     challengeHeading: z31.string().min(1),
-    challenges: z31.array(z31.string().min(1)).min(1)
+    challenges: z31.array(z31.string().min(1)).min(1),
+    cta: SiteLinkSchema.optional()
   }).strict().refine((detail) => detail.ageMinimum === undefined || detail.ageMaximum === undefined || detail.ageMinimum <= detail.ageMaximum, "Program minimum age cannot exceed maximum age").optional()
 }).strict().superRefine((program, issue) => {
   if (program.showLearnMore && !program.detail) {
@@ -1072,7 +1079,8 @@ var SiteLocationSchema = z32.object({
 }).strict();
 var RenderedSiteLocationSchema = SiteLocationSchema.extend({
   mapQuery: z32.string().min(1).max(500).optional(),
-  hoursDescription: z32.string().min(1).max(2000).optional()
+  hoursDescription: z32.string().min(1).max(2000).optional(),
+  reviewPlaceId: z32.string().trim().min(1).max(256).optional()
 }).strict();
 var SiteLocationOverrideSchema = z32.object({
   name: z32.string().trim().max(200).optional(),
@@ -1861,18 +1869,19 @@ function replacePageTemplateTokens(value, businessName) {
 function materializeSitePageTemplate(input, businessName) {
   return SitePageTemplateSchema.parse(normalizeSitePageTemplateV2(replacePageTemplateTokens(input, businessName)));
 }
-var BuiltinPageIdSchema = z37.enum(["schedules", "blog", "download", "shop", "shop-plans"]);
+var BuiltinPageIdSchema = z37.enum(["schedules", "blog", "download", "shop", "shop-plans", "review"]);
 var BUILTIN_PAGE_PATHS = {
   "/schedules": "schedules",
   "/blog": "blog",
   "/download": "download",
   "/shop": "shop",
-  "/shop/plans": "shop-plans"
+  "/shop/plans": "shop-plans",
+  "/lp/review": "review"
 };
 var SiteBuiltinPageSchema = SitePageBaseSchema.extend({
   kind: z37.literal("builtin"),
   id: BuiltinPageIdSchema,
-  path: z37.enum(["/schedules", "/blog", "/download", "/shop", "/shop/plans"])
+  path: z37.enum(["/schedules", "/blog", "/download", "/shop", "/shop/plans", "/lp/review"])
 }).strict().refine((page) => BUILTIN_PAGE_PATHS[page.path] === page.id, "Builtin page ID and path must match");
 var SitePageSchema = z37.union([
   SiteSectionsPageSchema,
@@ -2341,6 +2350,7 @@ function resolveRenderedTenantContext(config, context) {
       const override = connection?.override ?? (location.id === context.primaryLocationId ? config.locationOverride : undefined);
       return {
         ...applySiteLocationOverride(location, override),
+        ...location.googlePlaceId ? { reviewPlaceId: location.googlePlaceId } : {},
         ...override?.mapQuery ? { mapQuery: override.mapQuery } : {},
         ...override?.hoursDescription ? { hoursDescription: override.hoursDescription } : {}
       };
@@ -4264,6 +4274,7 @@ export {
   EnrollQuoteSchema,
   EnrollQuoteRequestSchema,
   DocumentSignatureRequestSchema,
+  DEFAULT_PROGRAM_DETAIL_CTA,
   DEFAULT_HOW_TO_START_CTA,
   ContactFormSectionSchema,
   CompareSectionSchema,

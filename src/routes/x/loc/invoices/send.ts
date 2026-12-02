@@ -3,7 +3,7 @@ import { db } from "@/db/db";
 import { paymentFailureFromError } from "@/subtrees/utils/workflow/payments";
 import { dispatchPaymentFailed } from "@/subtrees/utils/server/workflows";
 import { SquarePaymentGateway, StripePaymentGateway } from "@/libs/PaymentGateway";
-import { calculateChargeDetails } from "@/utils/enrollUtils";
+import { getMonstroPlatformFeePercent } from "@/subtrees/utils";
 import type Elysia from "elysia";
 import { t } from "elysia";
 import { eq, sql } from "drizzle-orm";
@@ -153,20 +153,9 @@ export async function sendInvoiceRoutes(app: Elysia) {
             if (!billingCustomerId) {
                 return status(404, { error: "Subscription billing customer not found" });
             }
-            const additionalFeeTax = (invoice.items || []).reduce(
-                (total, item) => item.feeId ? total + (item.tax || 0) : total,
-                0,
-            );
             const platformFeeAmount = linkedTransaction?.feeAmount
                 ?? invoiceMetadata?.platformFeeAmount
-                ?? calculateChargeDetails({
-                    amount: invoice.subTotal,
-                    discount: 0,
-                    taxRate: 0,
-                    taxAmount: Math.max(0, invoice.tax - additionalFeeTax),
-                    planId: invoice.location?.locationState?.planId ?? 0,
-                    additionalFees: [],
-                }).feesAmount;
+                ?? Math.floor((invoice.total * getMonstroPlatformFeePercent(invoice.location?.locationState?.planId ?? 0)) / 100);
             const integration = invoice.location?.integrations?.find((candidate) => {
                 if (invoiceMetadata?.gatewayService) return candidate.service === invoiceMetadata.gatewayService;
                 return candidate.id === invoice.location?.locationState?.paymentGatewayId;

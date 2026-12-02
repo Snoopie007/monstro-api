@@ -149,10 +149,8 @@ export function calculateChargeDetails(
 
 	const tax = productTax + additionalFeeTax;
 	const total = subTotal + additionalFeeTotal + tax;
-	const platformFeePercent = getMonstroPlatformFeePercent(planId);
-	const feesAmount = platformFeePercent > 0
-		? Math.floor(((subTotal + productTax) * platformFeePercent) / 100)
-		: 0;
+	// Monstro's fee covers everything the member pays, including the location's additional fees.
+	const feesAmount = Math.floor((total * getMonstroPlatformFeePercent(planId)) / 100);
 
 	return {
 		total,
