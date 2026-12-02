@@ -27,7 +27,7 @@ test("adds scoped fees without adding Monstro's platform fee to the member total
     [{ id: "fee-1", label: "Facility fee", type: "percentage", amount: 500, taxable: true, refundable: false }],
   )).toMatchObject({
     subtotal: 1000,
-    platformFeeAmount: 22,
+    platformFeeAmount: 23,
     additionalFeeTotal: 50,
     tax: 105,
     total: 1155,

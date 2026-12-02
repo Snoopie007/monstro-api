@@ -22,7 +22,7 @@ test("applies a percentage discount after adding fees", () => {
 		tax: 990,
 		discount: 1200,
 		productDiscount: 1000,
-		feesAmount: 198,
+		feesAmount: 235,
 		additionalFeeTotal: 1800,
 		total: 11790,
 		additionalFeeLines: [
@@ -47,7 +47,7 @@ test("applies a percentage discount after adding fees", () => {
 	});
 });
 
-test("additional fees do not increase the Monstro platform fee", () => {
+test("the Monstro platform fee includes additional fees", () => {
 	const withoutAdditionalFees = calculateChargeDetails({
 		amount: 10000,
 		taxRate: 10,
@@ -63,7 +63,8 @@ test("additional fees do not increase the Monstro platform fee", () => {
 		],
 	});
 
-	expect(withAdditionalFees.feesAmount).toBe(withoutAdditionalFees.feesAmount);
+	expect(withoutAdditionalFees.feesAmount).toBe(220);
+	expect(withAdditionalFees.feesAmount).toBe(231);
 	expect(withAdditionalFees.total).toBe(withoutAdditionalFees.total + 550);
 });
 
