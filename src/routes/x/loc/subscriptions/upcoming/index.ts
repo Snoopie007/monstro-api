@@ -75,160 +75,188 @@ export async function loadSchedules(subscriptions: ScheduleSubscription[], locat
     return schedules;
 }
 
-export async function upcomingRoutes(app: Elysia) {
-    return app.get(
-        "/upcoming",
-        async (ctx) => {
-            const { params, query, status } = ctx;
-            const { lid } = params as { lid: string };
-            if (!(await hasLocationPermissions(lid, ctx, ["view billing"]))) {
-                return status(403, { error: "Forbidden", code: "FORBIDDEN" });
-            }
-            const location = await db.query.locations.findFirst({
-                where: (row, { eq }) => eq(row.id, lid),
-                columns: { id: true, country: true, timezone: true },
+type UpcomingQuery = Parameters<typeof calculateUpcomingPayments>[0]["options"];
+
+async function loadUpcomingPayments(
+    lid: string,
+    options: UpcomingQuery,
+    canMarkPaid: () => Promise<boolean> = async () => false,
+) {
+    const location = await db.query.locations.findFirst({
+        where: (row, { eq }) => eq(row.id, lid),
+        columns: { id: true, country: true, timezone: true },
+        with: {
+            taxRates: true,
+            locationState: { columns: { planId: true } },
+        },
+    });
+    if (!location) return null;
+    const now = new Date();
+    const window = remainingMonthWindow(now, location.timezone);
+    const from = new Date(window.from);
+    const until = new Date(window.untilExclusive);
+    const [subscriptions, invoices, paid, fees, markPaid] =
+        await Promise.all([
+            db.query.memberSubscriptions.findMany({
+                where: and(
+                    eq(memberSubscriptions.locationId, lid),
+                    isNull(memberSubscriptions.parentId),
+                ),
                 with: {
-                    taxRates: true,
-                    locationState: { columns: { planId: true } },
-                },
-            });
-            if (!location) return status(404, { error: "Location not found" });
-            const now = new Date();
-            const window = remainingMonthWindow(now, location.timezone);
-            const from = new Date(window.from);
-            const until = new Date(window.untilExclusive);
-            const [subscriptions, invoices, paid, fees, canMarkPaid] =
-                await Promise.all([
-                    db.query.memberSubscriptions.findMany({
-                        where: and(
-                            eq(memberSubscriptions.locationId, lid),
-                            isNull(memberSubscriptions.parentId),
-                        ),
+                    member: {
+                        columns: { firstName: true, lastName: true },
+                    },
+                    pricing: {
                         with: {
-                            member: {
-                                columns: { firstName: true, lastName: true },
-                            },
-                            pricing: {
-                                with: {
-                                    plan: {
-                                        columns: {
-                                            name: true,
-                                            locationId: true,
-                                        },
-                                    },
+                            plan: {
+                                columns: {
+                                    name: true,
+                                    locationId: true,
                                 },
                             },
                         },
-                    }),
-                    db.query.memberInvoices.findMany({
-                        where: and(
-                            eq(memberInvoices.locationId, lid),
-                            isNotNull(memberInvoices.memberPlanId),
-                            or(
-                                and(
-                                    gte(memberInvoices.dueDate, from),
-                                    lt(memberInvoices.dueDate, until),
-                                ),
-                                and(
-                                    lt(memberInvoices.forPeriodStart, until),
-                                    gte(memberInvoices.forPeriodEnd, from),
-                                ),
-                            ),
-                        ),
-                    }),
-                    db
-                        .select({
-                            subscriptionId: memberInvoices.memberPlanId,
-                            total: count(),
-                        })
-                        .from(memberInvoices)
-                        .where(
-                            and(
-                                eq(memberInvoices.locationId, lid),
-                                eq(memberInvoices.paid, true),
-                                isNotNull(memberInvoices.memberPlanId),
-                            ),
-                        )
-                        .groupBy(memberInvoices.memberPlanId),
-                    db.query.additionalFees.findMany({
-                        where: (row, { and, eq }) =>
-                            and(eq(row.locationId, lid), eq(row.active, true)),
-                        orderBy: (row, { asc }) => [
-                            asc(row.created),
-                            asc(row.id),
-                        ],
-                    }),
-                    hasLocationPermissions(lid, ctx, ["manage billing"]),
-                ]);
-            const schedules = await loadSchedules(subscriptions, lid);
-            const result = calculateUpcomingPayments({
-                subscriptions,
-                invoices,
-                schedules,
-                paidCounts: new Map(
-                    paid
-                        .filter((row) => row.subscriptionId)
-                        .map((row) => [row.subscriptionId!, Number(row.total)]),
-                ),
-                timezone: location.timezone,
-                currency: getCurrency(location.country) as Currency,
-                now,
-                canMarkPaid,
-                quote: (sub, billingPhase, discount, periodStart) => {
-                    if (!sub.pricing)
-                        throw new Error("Subscription price is missing");
-                    return quoteSubscriptionInvoice({
-                        locationId: lid,
-                        subscriptionId: sub.id,
-                        parentId: sub.parentId,
-                        memberPlanPricingId: sub.memberPlanPricingId,
-                        promoId: sub.promoId,
-                        subscriptionMetadata: sub.metadata,
-                        pricing: sub.pricing,
-                        location,
-                        billingPhase,
-                        periodStart,
-                        discount,
-                        additionalFees: fees.filter(
-                            (fee) =>
-                                fee.checkoutTypes.includes("subscription") &&
-                                !(
-                                    billingPhase === "renewal" &&
-                                    fee.initialChargeOnly
-                                ),
-                        ),
-                    });
+                    },
                 },
-                options: query,
-            });
-            if (query.view === "preview") {
-                result.manual.rows = [];
-                result.automatic.rows = [];
-            }
-            return result;
-        },
-        {
-            query: t.Object({
-                view: t.Optional(
-                    t.Union([t.Literal("preview"), t.Literal("schedule")]),
-                ),
-                collection: t.Optional(
-                    t.Union([
-                        t.Literal("all"),
-                        t.Literal("automatic"),
-                        t.Literal("manual"),
-                    ]),
-                ),
-                manualPage: t.Optional(
-                    t.Numeric({ minimum: 1, maximum: 100000, multipleOf: 1 }),
-                ),
-                automaticPage: t.Optional(
-                    t.Numeric({ minimum: 1, maximum: 100000, multipleOf: 1 }),
-                ),
-                pageSize: t.Optional(
-                    t.Numeric({ minimum: 1, maximum: 50, multipleOf: 1 }),
+            }),
+            db.query.memberInvoices.findMany({
+                where: and(
+                    eq(memberInvoices.locationId, lid),
+                    isNotNull(memberInvoices.memberPlanId),
+                    or(
+                        and(
+                            gte(memberInvoices.dueDate, from),
+                            lt(memberInvoices.dueDate, until),
+                        ),
+                        and(
+                            lt(memberInvoices.forPeriodStart, until),
+                            gte(memberInvoices.forPeriodEnd, from),
+                        ),
+                    ),
                 ),
             }),
+            db
+                .select({
+                    subscriptionId: memberInvoices.memberPlanId,
+                    total: count(),
+                })
+                .from(memberInvoices)
+                .where(
+                    and(
+                        eq(memberInvoices.locationId, lid),
+                        eq(memberInvoices.paid, true),
+                        isNotNull(memberInvoices.memberPlanId),
+                    ),
+                )
+                .groupBy(memberInvoices.memberPlanId),
+            db.query.additionalFees.findMany({
+                where: (row, { and, eq }) =>
+                    and(eq(row.locationId, lid), eq(row.active, true)),
+                orderBy: (row, { asc }) => [
+                    asc(row.created),
+                    asc(row.id),
+                ],
+            }),
+            canMarkPaid(),
+        ]);
+    const schedules = await loadSchedules(subscriptions, lid);
+    return calculateUpcomingPayments({
+        subscriptions,
+        invoices,
+        schedules,
+        paidCounts: new Map(
+            paid
+                .filter((row) => row.subscriptionId)
+                .map((row) => [row.subscriptionId!, Number(row.total)]),
+        ),
+        timezone: location.timezone,
+        currency: getCurrency(location.country) as Currency,
+        now,
+        canMarkPaid: markPaid,
+        quote: (sub, billingPhase, discount, periodStart) => {
+            if (!sub.pricing)
+                throw new Error("Subscription price is missing");
+            return quoteSubscriptionInvoice({
+                locationId: lid,
+                subscriptionId: sub.id,
+                parentId: sub.parentId,
+                memberPlanPricingId: sub.memberPlanPricingId,
+                promoId: sub.promoId,
+                subscriptionMetadata: sub.metadata,
+                pricing: sub.pricing,
+                location,
+                billingPhase,
+                periodStart,
+                discount,
+                additionalFees: fees.filter(
+                    (fee) =>
+                        fee.checkoutTypes.includes("subscription") &&
+                        !(
+                            billingPhase === "renewal" &&
+                            fee.initialChargeOnly
+                        ),
+                ),
+            });
         },
-    );
+        options,
+    });
+}
+
+export async function upcomingRoutes(app: Elysia) {
+    return app
+        .get(
+            "/upcoming",
+            async (ctx) => {
+                const { params, query, status } = ctx;
+                const { lid } = params as { lid: string };
+                if (!(await hasLocationPermissions(lid, ctx, ["view billing"]))) {
+                    return status(403, { error: "Forbidden", code: "FORBIDDEN" });
+                }
+                const result = await loadUpcomingPayments(
+                    lid,
+                    query,
+                    () => hasLocationPermissions(lid, ctx, ["manage billing"]),
+                );
+                if (!result) return status(404, { error: "Location not found" });
+                if (query.view === "preview") {
+                    result.manual.rows = [];
+                    result.automatic.rows = [];
+                }
+                return result;
+            },
+            {
+                query: t.Object({
+                    view: t.Optional(
+                        t.Union([t.Literal("preview"), t.Literal("schedule")]),
+                    ),
+                    collection: t.Optional(
+                        t.Union([
+                            t.Literal("all"),
+                            t.Literal("automatic"),
+                            t.Literal("manual"),
+                        ]),
+                    ),
+                    manualPage: t.Optional(
+                        t.Numeric({ minimum: 1, maximum: 100000, multipleOf: 1 }),
+                    ),
+                    automaticPage: t.Optional(
+                        t.Numeric({ minimum: 1, maximum: 100000, multipleOf: 1 }),
+                    ),
+                    pageSize: t.Optional(
+                        t.Numeric({ minimum: 1, maximum: 50, multipleOf: 1 }),
+                    ),
+                }),
+            },
+        )
+        // Reports read the same expected amount as the "Payments this Month"
+        // card, without the member rows that need billing access.
+        .get("/upcoming/total", async (ctx) => {
+            const { params, status } = ctx;
+            const { lid } = params as { lid: string };
+            if (!(await hasLocationPermissions(lid, ctx, ["view reports"]))) {
+                return status(403, { error: "Forbidden", code: "FORBIDDEN" });
+            }
+            const result = await loadUpcomingPayments(lid, {});
+            if (!result) return status(404, { error: "Location not found" });
+            return { window: result.window, totals: result.totals };
+        });
 }
