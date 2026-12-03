@@ -1,6 +1,6 @@
 // @bun
 // src/config.ts
-import { z as z37 } from "zod";
+import { z as z38 } from "zod";
 
 // src/collections.ts
 import { z as z31 } from "zod";
@@ -1032,21 +1032,88 @@ var SiteContentSchema = z31.object({
   faqs: z31.array(SiteFaqSchema).default([])
 }).strict();
 
+// src/site-lps.ts
+import { z as z32 } from "zod";
+var SlugSchema2 = z32.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+var SiteLpBaseSchema = z32.object({
+  slug: SlugSchema2,
+  title: z32.string().min(1)
+}).strict();
+var AdsLpCopySchema = z32.object({
+  headline: z32.string().min(1),
+  subheadline: z32.string().min(1),
+  cta: z32.string().min(1)
+}).strict();
+var AdsLpFaqSchema = z32.object({
+  question: z32.string().min(1),
+  answer: z32.string().min(1)
+}).strict();
+var AdsLpWhyItemSchema = z32.object({
+  title: z32.string().min(1),
+  description: z32.string().min(1)
+}).strict();
+var AdsLPSchema = SiteLpBaseSchema.extend({
+  type: z32.literal("ads"),
+  sections: z32.object({
+    hero: AdsLpCopySchema.extend({
+      bullets: z32.array(z32.string().min(1)).length(4),
+      image: SiteImageSchema.optional()
+    }).strict(),
+    whyJoin: z32.object({
+      headline: z32.string().min(1),
+      subheadline: z32.string().min(1),
+      items: z32.array(AdsLpWhyItemSchema).length(3),
+      cta: z32.string().min(1)
+    }).strict(),
+    faqs: z32.array(AdsLpFaqSchema).min(1),
+    closing: AdsLpCopySchema
+  }).strict()
+}).strict();
+var OfferLpVideoSchema = z32.object({
+  src: HttpsUrlSchema,
+  title: z32.string().min(1)
+}).strict().superRefine((video, issue) => {
+  if (!toVideoEmbedUrl(video.src)) {
+    issue.addIssue({
+      code: "custom",
+      message: "Video must be an embeddable YouTube, Vimeo, or VEED URL",
+      path: ["src"]
+    });
+  }
+});
+var OfferLPSchema = SiteLpBaseSchema.extend({
+  type: z32.literal("offer"),
+  sections: z32.object({
+    offer: z32.object({
+      notice: z32.string().min(1),
+      title: z32.string().min(1),
+      description: z32.string().min(1),
+      video: OfferLpVideoSchema.optional(),
+      countdownDays: z32.number().int().min(1).max(365).default(30),
+      cta: SiteLinkSchema
+    }).strict()
+  }).strict()
+}).strict();
+var SiteLPSchema = z32.discriminatedUnion("type", [
+  AdsLPSchema,
+  OfferLPSchema
+]);
+
 // src/context.ts
-import { z as z33 } from "zod";
+import { z as z34 } from "zod";
 
 // src/locations.ts
-import { z as z32 } from "zod";
-var SiteLocationSlugSchema = z32.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Location must be a stable slug");
-var SitePostalAddressSchema = z32.object({
-  streetAddress: z32.string().min(1).optional(),
-  addressLocality: z32.string().min(1).optional(),
-  addressRegion: z32.string().min(1).optional(),
-  postalCode: z32.string().min(1).optional(),
-  addressCountry: z32.string().min(2)
+import { z as z33 } from "zod";
+var SiteLocationSlugSchema = z33.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Location must be a stable slug");
+var SitePostalAddressSchema = z33.object({
+  streetAddress: z33.string().min(1).optional(),
+  addressLocality: z33.string().min(1).optional(),
+  addressRegion: z33.string().min(1).optional(),
+  postalCode: z33.string().min(1).optional(),
+  addressCountry: z33.string().min(2)
 }).strict();
-var SiteOpeningHoursSchema = z32.object({
-  dayOfWeek: z32.array(z32.enum([
+var SiteOpeningHoursSchema = z33.object({
+  dayOfWeek: z33.array(z33.enum([
     "Monday",
     "Tuesday",
     "Wednesday",
@@ -1055,50 +1122,50 @@ var SiteOpeningHoursSchema = z32.object({
     "Saturday",
     "Sunday"
   ])).min(1),
-  opens: z32.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
-  closes: z32.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
+  opens: z33.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+  closes: z33.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
 }).strict();
-var SiteLocationSchema = z32.object({
-  id: z32.string().min(1).max(128),
-  name: z32.string().min(1),
+var SiteLocationSchema = z33.object({
+  id: z33.string().min(1).max(128),
+  name: z33.string().min(1),
   slug: SiteLocationSlugSchema,
-  googlePlaceId: z32.string().trim().min(1).max(256).optional(),
-  address: z32.string().min(1).optional(),
+  googlePlaceId: z33.string().trim().min(1).max(256).optional(),
+  address: z33.string().min(1).optional(),
   postalAddress: SitePostalAddressSchema.optional(),
-  phone: z32.string().min(1).optional(),
-  email: z32.string().min(1).optional(),
-  timezone: z32.string().min(1),
-  currency: z32.string().length(3).optional(),
-  coordinates: z32.object({
-    latitude: z32.number().min(-90).max(90),
-    longitude: z32.number().min(-180).max(180)
+  phone: z33.string().min(1).optional(),
+  email: z33.string().min(1).optional(),
+  timezone: z33.string().min(1),
+  currency: z33.string().length(3).optional(),
+  coordinates: z33.object({
+    latitude: z33.number().min(-90).max(90),
+    longitude: z33.number().min(-180).max(180)
   }).strict().optional(),
-  openingHours: z32.array(SiteOpeningHoursSchema).optional(),
-  rating: z32.number().min(0).max(5).optional(),
-  reviewCount: z32.number().int().nonnegative().optional()
+  openingHours: z33.array(SiteOpeningHoursSchema).optional(),
+  rating: z33.number().min(0).max(5).optional(),
+  reviewCount: z33.number().int().nonnegative().optional()
 }).strict();
 var RenderedSiteLocationSchema = SiteLocationSchema.extend({
-  mapQuery: z32.string().min(1).max(500).optional(),
-  hoursDescription: z32.string().min(1).max(2000).optional(),
-  reviewPlaceId: z32.string().trim().min(1).max(256).optional()
+  mapQuery: z33.string().min(1).max(500).optional(),
+  hoursDescription: z33.string().min(1).max(2000).optional(),
+  reviewPlaceId: z33.string().trim().min(1).max(256).optional()
 }).strict();
-var SiteLocationOverrideSchema = z32.object({
-  name: z32.string().trim().max(200).optional(),
-  mapQuery: z32.string().trim().max(500).optional(),
-  address: z32.object({
-    streetAddress: z32.string().trim().max(500).optional(),
-    addressLocality: z32.string().trim().max(200).optional(),
-    addressRegion: z32.string().trim().max(200).optional(),
-    postalCode: z32.string().trim().max(50).optional(),
-    addressCountry: z32.string().trim().max(100).optional()
+var SiteLocationOverrideSchema = z33.object({
+  name: z33.string().trim().max(200).optional(),
+  mapQuery: z33.string().trim().max(500).optional(),
+  address: z33.object({
+    streetAddress: z33.string().trim().max(500).optional(),
+    addressLocality: z33.string().trim().max(200).optional(),
+    addressRegion: z33.string().trim().max(200).optional(),
+    postalCode: z33.string().trim().max(50).optional(),
+    addressCountry: z33.string().trim().max(100).optional()
   }).strict().optional(),
-  phone: z32.string().trim().max(100).optional(),
-  email: z32.string().trim().max(320).optional(),
-  hoursDescription: z32.string().trim().max(2000).optional()
+  phone: z33.string().trim().max(100).optional(),
+  email: z33.string().trim().max(320).optional(),
+  hoursDescription: z33.string().trim().max(2000).optional()
 }).strict();
 var SiteManualLocationSchema = SiteLocationOverrideSchema.extend({
-  id: z32.string().min(1).max(128),
-  name: z32.string().trim().min(1).max(200)
+  id: z33.string().min(1).max(128),
+  name: z33.string().trim().min(1).max(200)
 }).strict();
 function manualLocationForDisplay(location) {
   const { address, ...display } = location;
@@ -1107,15 +1174,15 @@ function manualLocationForDisplay(location) {
     ...address ? { postalAddress: address } : {}
   };
 }
-var SiteLocationConnectionSchema = z32.object({
-  locationId: z32.string().min(1).max(128),
-  isPrimary: z32.boolean(),
-  displayOrder: z32.number().int().nonnegative(),
+var SiteLocationConnectionSchema = z33.object({
+  locationId: z33.string().min(1).max(128),
+  isPrimary: z33.boolean(),
+  displayOrder: z33.number().int().nonnegative(),
   override: SiteLocationOverrideSchema.optional()
 }).strict();
-var SiteLocationLeadRoutingSchema = z32.object({
-  ghlLocationId: z32.string().trim().max(255),
-  privateIntegrationToken: z32.string().trim().max(4096)
+var SiteLocationLeadRoutingSchema = z33.object({
+  ghlLocationId: z33.string().trim().max(255),
+  privateIntegrationToken: z33.string().trim().max(4096)
 }).strict();
 var StoredSiteLocationConnectionSchema = SiteLocationConnectionSchema.extend({
   leadRouting: SiteLocationLeadRoutingSchema
@@ -1196,24 +1263,24 @@ function resolveSelectedLocation(locations, primaryLocationId, requestedSlug) {
 }
 
 // src/context.ts
-var SiteCapabilitiesSchema = z33.object({
-  blog: z33.boolean(),
-  commerce: z33.boolean(),
-  schedules: z33.boolean(),
-  downloads: z33.boolean(),
-  memberAuth: z33.boolean()
+var SiteCapabilitiesSchema = z34.object({
+  blog: z34.boolean(),
+  commerce: z34.boolean(),
+  schedules: z34.boolean(),
+  downloads: z34.boolean(),
+  memberAuth: z34.boolean()
 }).strict();
-var TenantContextObjectSchema = z33.object({
-  siteId: z33.string().min(1).max(128),
-  vendorId: z33.string().min(1).max(128),
-  primaryLocationId: z33.string().min(1).max(128),
-  allowedLocationIds: z33.array(z33.string().min(1).max(128)).min(1),
-  locations: z33.array(SiteLocationSchema).min(1),
-  domain: z33.string().min(1).max(253),
-  domainSource: z33.enum(["custom", "wildcard"]),
-  canonicalDomain: z33.string().min(1).max(253).nullable(),
-  isCanonicalDomain: z33.boolean(),
-  publishedRevisionId: z33.string().min(1).max(128),
+var TenantContextObjectSchema = z34.object({
+  siteId: z34.string().min(1).max(128),
+  vendorId: z34.string().min(1).max(128),
+  primaryLocationId: z34.string().min(1).max(128),
+  allowedLocationIds: z34.array(z34.string().min(1).max(128)).min(1),
+  locations: z34.array(SiteLocationSchema).min(1),
+  domain: z34.string().min(1).max(253),
+  domainSource: z34.enum(["custom", "wildcard"]),
+  canonicalDomain: z34.string().min(1).max(253).nullable(),
+  isCanonicalDomain: z34.boolean(),
+  publishedRevisionId: z34.string().min(1).max(128),
   capabilities: SiteCapabilitiesSchema
 }).strict();
 function validateTenantContext(context, issue) {
@@ -1257,46 +1324,46 @@ function validateTenantContext(context, issue) {
 }
 var TenantContextSchema = TenantContextObjectSchema.superRefine(validateTenantContext);
 var RenderedTenantContextSchema = TenantContextObjectSchema.extend({
-  locations: z33.array(RenderedSiteLocationSchema).min(1)
+  locations: z34.array(RenderedSiteLocationSchema).min(1)
 }).strict().superRefine(validateTenantContext);
 
 // src/scripts-and-embeds.ts
-import { z as z34 } from "zod";
+import { z as z35 } from "zod";
 var MAX_SITE_CUSTOM_EMBED_BYTES = 75000;
 var MAX_SITE_SANDBOXED_EMBED_BYTES = 75000;
-var SiteScriptPurposeSchema = z34.enum([
+var SiteScriptPurposeSchema = z35.enum([
   "functional",
   "analytics",
   "marketing"
 ]);
-var SiteScriptPlacementSchema = z34.enum([
+var SiteScriptPlacementSchema = z35.enum([
   "head",
   "body_start",
   "body_end"
 ]);
-var SiteScriptEntryBaseSchema = z34.object({
-  id: z34.string().trim().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-  name: z34.string().trim().min(1).max(120),
-  enabled: z34.boolean(),
+var SiteScriptEntryBaseSchema = z35.object({
+  id: z35.string().trim().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  name: z35.string().trim().min(1).max(120),
+  enabled: z35.boolean(),
   purpose: SiteScriptPurposeSchema
 });
 var SiteGtmEntrySchema = SiteScriptEntryBaseSchema.extend({
-  kind: z34.literal("gtm"),
-  containerId: z34.string().trim().regex(/^GTM-[A-Z0-9]+$/i)
+  kind: z35.literal("gtm"),
+  containerId: z35.string().trim().regex(/^GTM-[A-Z0-9]+$/i)
 }).strict();
 var SiteGoogleTagEntrySchema = SiteScriptEntryBaseSchema.extend({
-  kind: z34.literal("google_tag"),
-  tagId: z34.string().trim().regex(/^(?:GT|G|AW|DC)-[A-Z0-9]+$/i)
+  kind: z35.literal("google_tag"),
+  tagId: z35.string().trim().regex(/^(?:GT|G|AW|DC)-[A-Z0-9]+$/i)
 }).strict();
 var SiteMetaPixelEntrySchema = SiteScriptEntryBaseSchema.extend({
-  kind: z34.literal("meta_pixel"),
-  pixelId: z34.string().trim().regex(/^\d{5,32}$/)
+  kind: z35.literal("meta_pixel"),
+  pixelId: z35.string().trim().regex(/^\d{5,32}$/)
 }).strict();
 var SiteTikTokPixelEntrySchema = SiteScriptEntryBaseSchema.extend({
-  kind: z34.literal("tiktok_pixel"),
-  pixelId: z34.string().trim().regex(/^[A-Z0-9]{10,32}$/i)
+  kind: z35.literal("tiktok_pixel"),
+  pixelId: z35.string().trim().regex(/^[A-Z0-9]{10,32}$/i)
 }).strict();
-var ReferrerPolicySchema = z34.enum([
+var ReferrerPolicySchema = z35.enum([
   "no-referrer",
   "no-referrer-when-downgrade",
   "origin",
@@ -1306,14 +1373,14 @@ var ReferrerPolicySchema = z34.enum([
   "strict-origin-when-cross-origin",
   "unsafe-url"
 ]);
-var SiteCustomScriptAttributesSchema = z34.object({
-  async: z34.boolean().optional(),
-  defer: z34.boolean().optional(),
-  crossOrigin: z34.enum(["anonymous", "use-credentials"]).optional(),
-  integrity: z34.string().trim().min(1).max(1024).optional(),
-  module: z34.boolean().optional(),
+var SiteCustomScriptAttributesSchema = z35.object({
+  async: z35.boolean().optional(),
+  defer: z35.boolean().optional(),
+  crossOrigin: z35.enum(["anonymous", "use-credentials"]).optional(),
+  integrity: z35.string().trim().min(1).max(1024).optional(),
+  module: z35.boolean().optional(),
   referrerPolicy: ReferrerPolicySchema.optional(),
-  data: z34.record(z34.string().regex(/^[a-z0-9_.:-]+$/i), z34.string().max(4096)).optional()
+  data: z35.record(z35.string().regex(/^[a-z0-9_.:-]+$/i), z35.string().max(4096)).optional()
 }).strict();
 function isAllowedScriptUrl(value) {
   if (/^\/(?!\/)/.test(value))
@@ -1325,21 +1392,21 @@ function isAllowedScriptUrl(value) {
     return false;
   }
 }
-var SiteCustomExternalScriptPartSchema = z34.object({
-  type: z34.literal("external_script"),
-  src: z34.string().trim().max(4096).refine(isAllowedScriptUrl, "External scripts require a same-origin path or credential-free HTTPS URL"),
+var SiteCustomExternalScriptPartSchema = z35.object({
+  type: z35.literal("external_script"),
+  src: z35.string().trim().max(4096).refine(isAllowedScriptUrl, "External scripts require a same-origin path or credential-free HTTPS URL"),
   attributes: SiteCustomScriptAttributesSchema.default({})
 }).strict();
-var SiteCustomInlineScriptPartSchema = z34.object({
-  type: z34.literal("inline_script"),
-  code: z34.string().min(1).max(50000).refine((value) => !/\bdocument\s*\.\s*write(?:ln)?\s*\(/i.test(value), "document.write is not supported"),
-  module: z34.boolean().optional()
+var SiteCustomInlineScriptPartSchema = z35.object({
+  type: z35.literal("inline_script"),
+  code: z35.string().min(1).max(50000).refine((value) => !/\bdocument\s*\.\s*write(?:ln)?\s*\(/i.test(value), "document.write is not supported"),
+  module: z35.boolean().optional()
 }).strict();
-var SiteCustomMarkupPartSchema = z34.object({
-  type: z34.literal("markup"),
-  html: z34.string().min(1).max(75000).refine((value) => !/<\/?script\b/i.test(value), "Markup parts cannot contain script tags")
+var SiteCustomMarkupPartSchema = z35.object({
+  type: z35.literal("markup"),
+  html: z35.string().min(1).max(75000).refine((value) => !/<\/?script\b/i.test(value), "Markup parts cannot contain script tags")
 }).strict();
-var SiteCustomEmbedPartSchema = z34.discriminatedUnion("type", [
+var SiteCustomEmbedPartSchema = z35.discriminatedUnion("type", [
   SiteCustomExternalScriptPartSchema,
   SiteCustomInlineScriptPartSchema,
   SiteCustomMarkupPartSchema
@@ -1360,9 +1427,9 @@ function siteCustomEmbedPartsByteLength(parts) {
   return bytes;
 }
 var SiteCustomEmbedEntrySchema = SiteScriptEntryBaseSchema.extend({
-  kind: z34.literal("custom"),
+  kind: z35.literal("custom"),
   placement: SiteScriptPlacementSchema,
-  parts: z34.array(SiteCustomEmbedPartSchema).min(1).max(40)
+  parts: z35.array(SiteCustomEmbedPartSchema).min(1).max(40)
 }).strict().superRefine((entry, issue) => {
   if (siteCustomEmbedPartsByteLength(entry.parts) > MAX_SITE_CUSTOM_EMBED_BYTES) {
     issue.addIssue({
@@ -1395,8 +1462,8 @@ function utf8ByteLength(value) {
   return bytes;
 }
 var SiteSandboxedEmbedEntrySchema = SiteScriptEntryBaseSchema.extend({
-  kind: z34.literal("sandboxed_embed"),
-  source: z34.string().max(MAX_SITE_SANDBOXED_EMBED_BYTES).refine((value) => value.trim().length > 0, "Sandboxed embed source is required")
+  kind: z35.literal("sandboxed_embed"),
+  source: z35.string().max(MAX_SITE_SANDBOXED_EMBED_BYTES).refine((value) => value.trim().length > 0, "Sandboxed embed source is required")
 }).strict().superRefine((entry, issue) => {
   if (utf8ByteLength(entry.source) > MAX_SITE_SANDBOXED_EMBED_BYTES) {
     issue.addIssue({
@@ -1406,7 +1473,7 @@ var SiteSandboxedEmbedEntrySchema = SiteScriptEntryBaseSchema.extend({
     });
   }
 });
-var SiteScriptEntrySchema = z34.discriminatedUnion("kind", [
+var SiteScriptEntrySchema = z35.discriminatedUnion("kind", [
   SiteGtmEntrySchema,
   SiteGoogleTagEntrySchema,
   SiteMetaPixelEntrySchema,
@@ -1428,9 +1495,9 @@ function providerIdentity(entry) {
       return null;
   }
 }
-var SiteScriptsAndEmbedsSchema = z34.object({
-  enabled: z34.boolean().default(true),
-  entries: z34.array(SiteScriptEntrySchema).max(20).default([])
+var SiteScriptsAndEmbedsSchema = z35.object({
+  enabled: z35.boolean().default(true),
+  entries: z35.array(SiteScriptEntrySchema).max(20).default([])
 }).strict().superRefine((config, issue) => {
   const entryIds = new Set;
   const providerIds = new Set;
@@ -1458,8 +1525,8 @@ var SiteScriptsAndEmbedsSchema = z34.object({
 });
 
 // src/page-paths.ts
-import { z as z35 } from "zod";
-var PagePathSchema = z35.string().regex(/^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/);
+import { z as z36 } from "zod";
+var PagePathSchema = z36.string().regex(/^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/);
 var RUNTIME_OWNED_PATH_SEGMENTS = new Set([
   "account",
   "api",
@@ -1510,7 +1577,7 @@ function normalizeRedirectPath(path) {
   const lower = path.toLowerCase();
   return lower.length > 1 && lower.endsWith("/") ? lower.slice(0, -1) : lower;
 }
-var RedirectSourcePathSchema = z35.string().max(512).regex(/^\/[a-z0-9\-._~%/]*$/).refine((path) => path === normalizeRedirectPath(path), "Redirect URL is not normalized");
+var RedirectSourcePathSchema = z36.string().max(512).regex(/^\/[a-z0-9\-._~%/]*$/).refine((path) => path === normalizeRedirectPath(path), "Redirect URL is not normalized");
 var REDIRECT_TARGET_ORIGIN = "https://redirect.invalid";
 function isRedirectTarget(value) {
   if (/[\s\\\u0000-\u001f\u007f]/.test(value))
@@ -1524,7 +1591,7 @@ function isRedirectTarget(value) {
     return false;
   }
 }
-var RedirectTargetSchema = z35.string().max(2048).refine(isRedirectTarget, "Redirect target must be a site path or an https:// URL");
+var RedirectTargetSchema = z36.string().max(2048).refine(isRedirectTarget, "Redirect target must be a site path or an https:// URL");
 function redirectTargetPath(target) {
   if (!target.startsWith("/"))
     return null;
@@ -1652,13 +1719,13 @@ function requireProgramPagePath(pages, program) {
 }
 
 // src/blog-embed.ts
-import { z as z36 } from "zod";
-var BlogIframeSchema = z36.object({
+import { z as z37 } from "zod";
+var BlogIframeSchema = z37.object({
   src: HttpsUrlSchema,
-  title: z36.string().trim().min(1).max(200),
-  sizing: z36.enum(["fixed", "ratio"]),
-  height: z36.number().int().min(100).max(3000),
-  aspectRatio: z36.number().min(0.1).max(10)
+  title: z37.string().trim().min(1).max(200),
+  sizing: z37.enum(["fixed", "ratio"]),
+  height: z37.number().int().min(100).max(3000),
+  aspectRatio: z37.number().min(0.1).max(10)
 }).strict();
 function encodeBlogIframe(input) {
   return encodeURIComponent(JSON.stringify(BlogIframeSchema.parse(input)));
@@ -1672,12 +1739,12 @@ function decodeBlogIframe(value) {
   }
 }
 var MAX_BLOG_HTML_EMBED_BYTES = 75000;
-var BlogHtmlEmbedSchema = z36.object({
-  version: z36.literal(1),
-  title: z36.string().trim().min(1).max(200),
-  source: z36.string().refine((source) => source.trim().length > 0, "Embed source is required").refine((source) => new TextEncoder().encode(source).byteLength <= MAX_BLOG_HTML_EMBED_BYTES, `Embed source cannot exceed ${MAX_BLOG_HTML_EMBED_BYTES} bytes`),
-  sizing: z36.enum(["auto", "fixed"]),
-  height: z36.number().int().min(100).max(3000)
+var BlogHtmlEmbedSchema = z37.object({
+  version: z37.literal(1),
+  title: z37.string().trim().min(1).max(200),
+  source: z37.string().refine((source) => source.trim().length > 0, "Embed source is required").refine((source) => new TextEncoder().encode(source).byteLength <= MAX_BLOG_HTML_EMBED_BYTES, `Embed source cannot exceed ${MAX_BLOG_HTML_EMBED_BYTES} bytes`),
+  sizing: z37.enum(["auto", "fixed"]),
+  height: z37.number().int().min(100).max(3000)
 }).strict();
 function encodeBlogHtmlEmbed(input) {
   return encodeURIComponent(JSON.stringify(BlogHtmlEmbedSchema.parse(input)));
@@ -1755,38 +1822,38 @@ function normalizeSiteConfigV2(input) {
     pages
   };
 }
-var NavigationItemSchema = z37.lazy(() => z37.discriminatedUnion("type", [
-  z37.object({
-    type: z37.literal("link"),
-    id: z37.string().min(1),
-    label: z37.string().min(1),
+var NavigationItemSchema = z38.lazy(() => z38.discriminatedUnion("type", [
+  z38.object({
+    type: z38.literal("link"),
+    id: z38.string().min(1),
+    label: z38.string().min(1),
     href: SiteHrefSchema,
-    external: z37.boolean(),
-    visible: z37.boolean()
+    external: z38.boolean(),
+    visible: z38.boolean()
   }).strict(),
-  z37.object({
-    type: z37.literal("group"),
-    id: z37.string().min(1),
-    label: z37.string().min(1),
-    visible: z37.boolean(),
-    items: z37.array(NavigationItemSchema).min(1)
+  z38.object({
+    type: z38.literal("group"),
+    id: z38.string().min(1),
+    label: z38.string().min(1),
+    visible: z38.boolean(),
+    items: z38.array(NavigationItemSchema).min(1)
   }).strict()
 ]));
-var SiteHeaderActionSchema = z37.discriminatedUnion("kind", [
-  z37.object({
-    kind: z37.literal("link"),
-    label: z37.string().min(1).max(100),
+var SiteHeaderActionSchema = z38.discriminatedUnion("kind", [
+  z38.object({
+    kind: z38.literal("link"),
+    label: z38.string().min(1).max(100),
     href: SiteHrefSchema,
-    external: z37.boolean()
+    external: z38.boolean()
   }).strict(),
-  z37.object({ kind: z37.literal("hidden") }).strict()
+  z38.object({ kind: z38.literal("hidden") }).strict()
 ]);
-var BlogListingEmbedSchema = z37.discriminatedUnion("kind", [
-  BlogIframeSchema.extend({ kind: z37.literal("iframe") }),
-  BlogHtmlEmbedSchema.extend({ kind: z37.literal("html") })
+var BlogListingEmbedSchema = z38.discriminatedUnion("kind", [
+  BlogIframeSchema.extend({ kind: z38.literal("iframe") }),
+  BlogHtmlEmbedSchema.extend({ kind: z38.literal("html") })
 ]);
-var BlogListingSchema = z37.object({
-  source: z37.enum(["native", "external"]),
+var BlogListingSchema = z38.object({
+  source: z38.enum(["native", "external"]),
   embed: BlogListingEmbedSchema.optional()
 }).strict().superRefine((listing, issue) => {
   if (listing.source === "external" && !listing.embed) {
@@ -1797,60 +1864,60 @@ var BlogListingSchema = z37.object({
     });
   }
 });
-var SiteThemeSchema = z37.object({
-  colors: z37.object({
+var SiteThemeSchema = z38.object({
+  colors: z38.object({
     primary: SiteColorSchema,
     background: SiteColorSchema,
     foreground: SiteColorSchema,
     muted: SiteColorSchema,
     accent: SiteColorSchema
   }).strict(),
-  typography: z37.object({
-    heading: z37.enum(["sans", "serif"]),
-    body: z37.enum(["sans", "serif"])
+  typography: z38.object({
+    heading: z38.enum(["sans", "serif"]),
+    body: z38.enum(["sans", "serif"])
   }).strict(),
-  radius: z37.enum(["none", "small", "medium", "large"]),
-  button: z37.object({
+  radius: z38.enum(["none", "small", "medium", "large"]),
+  button: z38.object({
     borderColor: SiteColorSchema.nullable().optional(),
     backgroundColor: SiteColorSchema.nullable().optional(),
     textColor: SiteColorSchema.nullable().optional()
   }).strict().optional()
 }).strict();
-var SitePageHeaderSchema = z37.object({
-  mode: z37.enum(["auto", "overlay", "stacked", "sticky"]).default("auto"),
-  contrast: z37.enum(["auto", "light", "dark"]).default("auto")
+var SitePageHeaderSchema = z38.object({
+  mode: z38.enum(["auto", "overlay", "stacked", "sticky"]).default("auto"),
+  contrast: z38.enum(["auto", "light", "dark"]).default("auto")
 }).strict();
-var SitePageBaseSchema = z37.object({
-  id: z37.string().min(1),
+var SitePageBaseSchema = z38.object({
+  id: z38.string().min(1),
   path: PagePathSchema,
-  visible: z37.boolean(),
-  metadata: z37.object({
-    title: z37.string().min(1),
-    description: z37.string().optional(),
+  visible: z38.boolean(),
+  metadata: z38.object({
+    title: z38.string().min(1),
+    description: z38.string().optional(),
     openGraphImage: SiteImageSchema.optional(),
-    indexable: z37.boolean().optional()
+    indexable: z38.boolean().optional()
   }).strict(),
   header: SitePageHeaderSchema.optional()
 });
-var SiteRedirectSchema = z37.object({
+var SiteRedirectSchema = z38.object({
   from: RedirectSourcePathSchema,
   to: RedirectTargetSchema
 }).strict();
 var SiteSectionsPageSchema = SitePageBaseSchema.extend({
-  kind: z37.literal("sections").default("sections"),
-  displayLocationId: z37.string().min(1).max(128).optional(),
-  serviceLocationId: z37.string().min(1).max(128).optional(),
-  sections: z37.array(SiteSectionSchema).min(1)
+  kind: z38.literal("sections").default("sections"),
+  displayLocationId: z38.string().min(1).max(128).optional(),
+  serviceLocationId: z38.string().min(1).max(128).optional(),
+  sections: z38.array(SiteSectionSchema).min(1)
 }).strict();
-var SitePageTemplateSchema = z37.object({
-  schemaVersion: z37.literal(2),
-  page: z37.object({
-    metadata: z37.object({
-      description: z37.string().optional(),
+var SitePageTemplateSchema = z38.object({
+  schemaVersion: z38.literal(2),
+  page: z38.object({
+    metadata: z38.object({
+      description: z38.string().optional(),
       openGraphImage: SiteImageSchema.optional(),
-      indexable: z37.boolean().optional()
+      indexable: z38.boolean().optional()
     }).strict(),
-    sections: z37.array(SiteSectionSchema).min(1)
+    sections: z38.array(SiteSectionSchema).min(1)
   }).strict()
 }).strict();
 function replacePageTemplateTokens(value, businessName) {
@@ -1869,7 +1936,7 @@ function replacePageTemplateTokens(value, businessName) {
 function materializeSitePageTemplate(input, businessName) {
   return SitePageTemplateSchema.parse(normalizeSitePageTemplateV2(replacePageTemplateTokens(input, businessName)));
 }
-var BuiltinPageIdSchema = z37.enum(["schedules", "blog", "download", "shop", "shop-plans", "review"]);
+var BuiltinPageIdSchema = z38.enum(["schedules", "blog", "download", "shop", "shop-plans", "review"]);
 var BUILTIN_PAGE_PATHS = {
   "/schedules": "schedules",
   "/blog": "blog",
@@ -1879,11 +1946,11 @@ var BUILTIN_PAGE_PATHS = {
   "/lp/review": "review"
 };
 var SiteBuiltinPageSchema = SitePageBaseSchema.extend({
-  kind: z37.literal("builtin"),
+  kind: z38.literal("builtin"),
   id: BuiltinPageIdSchema,
-  path: z37.enum(["/schedules", "/blog", "/download", "/shop", "/shop/plans", "/lp/review"])
+  path: z38.enum(["/schedules", "/blog", "/download", "/shop", "/shop/plans", "/lp/review"])
 }).strict().refine((page) => BUILTIN_PAGE_PATHS[page.path] === page.id, "Builtin page ID and path must match");
-var SitePageSchema = z37.union([
+var SitePageSchema = z38.union([
   SiteSectionsPageSchema,
   SiteBuiltinPageSchema
 ]);
@@ -1902,42 +1969,42 @@ function getNativeFormPlacement(section) {
   const placement = getFormPlacement(section);
   return placement?.kind === "native" ? placement : null;
 }
-var PublicSiteConfigObjectSchema = z37.object({
-  schemaVersion: z37.union([z37.literal(2), z37.literal(3)]),
-  locale: z37.string().min(2),
-  business: z37.object({
-    name: z37.string().min(1),
-    tagline: z37.string().min(1),
+var PublicSiteConfigObjectSchema = z38.object({
+  schemaVersion: z38.union([z38.literal(2), z38.literal(3)]),
+  locale: z38.string().min(2),
+  business: z38.object({
+    name: z38.string().min(1),
+    tagline: z38.string().min(1),
     logo: SiteImageSchema.optional(),
     headerOverlayLogo: SiteImageSchema.optional(),
     headerLogo: SiteImageSchema.optional(),
     footerLogo: SiteImageSchema.optional(),
-    structuredDataType: z37.enum([
+    structuredDataType: z38.enum([
       "LocalBusiness",
       "SportsActivityLocation",
       "EducationalOrganization",
       "Organization"
     ])
   }).strict(),
-  metadata: z37.object({
-    defaultTitle: z37.string().min(1),
-    titleTemplate: z37.string().min(1),
-    defaultDescription: z37.string().min(1),
+  metadata: z38.object({
+    defaultTitle: z38.string().min(1),
+    titleTemplate: z38.string().min(1),
+    defaultDescription: z38.string().min(1),
     openGraphImage: SiteImageSchema.optional(),
-    googleSiteVerification: z37.string().min(1).optional()
+    googleSiteVerification: z38.string().min(1).optional()
   }).strict(),
   theme: SiteThemeSchema,
   headerAction: SiteHeaderActionSchema.optional(),
   headerCta: SiteHeaderActionSchema.optional(),
-  navigation: z37.array(NavigationItemSchema),
-  footer: z37.object({
-    credit: z37.string(),
-    links: z37.array(NavigationItemSchema),
-    locationsTitle: z37.string().min(1).default("Our Locations"),
-    hiddenLocationIds: z37.array(z37.string().min(1).max(128)).default([])
+  navigation: z38.array(NavigationItemSchema),
+  footer: z38.object({
+    credit: z38.string(),
+    links: z38.array(NavigationItemSchema),
+    locationsTitle: z38.string().min(1).default("Our Locations"),
+    hiddenLocationIds: z38.array(z38.string().min(1).max(128)).default([])
   }).strict(),
-  locationConnections: z37.array(SiteLocationConnectionSchema).min(1).optional(),
-  manualLocations: z37.array(SiteManualLocationSchema).default([]),
+  locationConnections: z38.array(SiteLocationConnectionSchema).min(1).optional(),
+  manualLocations: z38.array(SiteManualLocationSchema).default([]),
   locationOverride: SiteLocationOverrideSchema.optional(),
   content: SiteContentSchema.default({
     programs: [],
@@ -1945,19 +2012,21 @@ var PublicSiteConfigObjectSchema = z37.object({
     testimonials: [],
     faqs: []
   }),
-  pages: z37.array(SitePageSchema).min(1),
-  forms: z37.array(SiteFormSchema),
+  pages: z38.array(SitePageSchema).min(1),
+  lps: z38.array(SiteLPSchema).default([]),
+  forms: z38.array(SiteFormSchema),
   capabilities: SiteCapabilitiesSchema,
   scriptsAndEmbeds: SiteScriptsAndEmbedsSchema.default({
     enabled: true,
     entries: []
   }),
   blogListing: BlogListingSchema.optional(),
-  redirects: z37.array(SiteRedirectSchema).max(MAX_SITE_REDIRECTS, `A site can have at most ${MAX_SITE_REDIRECTS} redirects`).optional()
+  redirects: z38.array(SiteRedirectSchema).max(MAX_SITE_REDIRECTS, `A site can have at most ${MAX_SITE_REDIRECTS} redirects`).optional()
 }).strict();
 var PublicSiteConfigSchema = PublicSiteConfigObjectSchema.superRefine((config, issue) => {
   const pageIds = new Set;
   const pagePaths = new Set;
+  const siteLpSlugs = new Set;
   const formIds = new Set;
   const connectedLocationIds = new Set;
   const manualLocationIds = new Set;
@@ -2064,6 +2133,16 @@ var PublicSiteConfigSchema = PublicSiteConfigObjectSchema.superRefine((config, i
       });
     }
     programSlugs.add(program.slug);
+  }
+  for (const [index, siteLp] of config.lps.entries()) {
+    if (siteLpSlugs.has(siteLp.slug)) {
+      issue.addIssue({
+        code: "custom",
+        message: `Duplicate site LP slug: ${siteLp.slug}`,
+        path: ["lps", index, "slug"]
+      });
+    }
+    siteLpSlugs.add(siteLp.slug);
   }
   for (const [index, form2] of config.forms.entries()) {
     if (formIds.has(form2.id)) {
@@ -2305,8 +2384,8 @@ function publicConfigInput(config) {
   };
 }
 var StoredSiteConfigObjectSchema = PublicSiteConfigObjectSchema.omit({ schemaVersion: true, locationConnections: true, locationOverride: true }).extend({
-  schemaVersion: z37.literal(3),
-  locationConnections: z37.array(StoredSiteLocationConnectionSchema).min(1)
+  schemaVersion: z38.literal(3),
+  locationConnections: z38.array(StoredSiteLocationConnectionSchema).min(1)
 }).strict();
 var StoredSiteConfigSchema = StoredSiteConfigObjectSchema.superRefine((config, issue) => {
   const parsedPublic = PublicSiteConfigSchema.safeParse(publicConfigInput(config));
@@ -2679,6 +2758,7 @@ function createSitePreset(input) {
       testimonials: [],
       faqs: []
     },
+    lps: [],
     pages: [
       {
         id: "home",
@@ -3699,239 +3779,243 @@ function publicSiteConfigFromStored(input, preset, options = {}) {
   return shared ?? legacyDraftToPublicSiteConfig(normalized, preset, options);
 }
 // src/live-data.ts
-import { z as z38 } from "zod";
-var JsonValueSchema = z38.lazy(() => z38.union([
-  z38.string(),
-  z38.number(),
-  z38.boolean(),
-  z38.null(),
-  z38.array(JsonValueSchema),
-  z38.record(z38.string(), JsonValueSchema)
+import { z as z39 } from "zod";
+var JsonValueSchema = z39.lazy(() => z39.union([
+  z39.string(),
+  z39.number(),
+  z39.boolean(),
+  z39.null(),
+  z39.array(JsonValueSchema),
+  z39.record(z39.string(), JsonValueSchema)
 ]));
-var SiteDateSchema = z38.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must use YYYY-MM-DD").refine((value) => {
+var SiteDateSchema = z39.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must use YYYY-MM-DD").refine((value) => {
   const date = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
 }, "Date must be a valid calendar date");
-var LocationListSchema = z38.string().min(1).transform((value) => value.split(",").map((item) => item.trim())).pipe(z38.array(SiteLocationSlugSchema).min(1));
-var ScheduleQuerySchema = z38.object({
+var LocationListSchema = z39.string().min(1).transform((value) => value.split(",").map((item) => item.trim())).pipe(z39.array(SiteLocationSlugSchema).min(1));
+var ScheduleQuerySchema = z39.object({
   date: SiteDateSchema,
   location: SiteLocationSlugSchema.optional(),
   locations: LocationListSchema.optional()
 }).strict();
-var PlansQuerySchema = z38.object({
+var PlansQuerySchema = z39.object({
   location: SiteLocationSlugSchema.optional(),
   locations: LocationListSchema.optional()
 }).strict();
-var DocumentSignatureRequestSchema = z38.object({ signature: z38.string().min(1).nullable().optional() }).strict();
-var EnrollRequestSchema = z38.object({
-  locationId: z38.string().min(1).optional(),
-  attemptId: z38.string().min(1),
-  priceId: z38.string().min(1),
-  planType: z38.enum(["recurring", "one-time"]).optional(),
-  paymentType: z38.string().min(1),
-  paymentMethodId: z38.string().min(1),
-  promoId: z38.string().min(1).nullable().optional()
+var DocumentSignatureRequestSchema = z39.object({
+  signature: z39.string().min(1).nullable().optional(),
+  userAgent: z39.string().min(1).optional(),
+  ipAddress: z39.string().min(1).optional()
 }).strict();
-var EnrollQuoteRequestSchema = z38.object({
-  priceId: z38.string().min(1),
-  planType: z38.enum(["recurring", "one-time"]),
-  paymentType: z38.enum(["card", "us_bank_account"]),
-  promoId: z38.string().min(1).nullable().optional()
+var EnrollRequestSchema = z39.object({
+  locationId: z39.string().min(1).optional(),
+  attemptId: z39.string().min(1),
+  priceId: z39.string().min(1),
+  planType: z39.enum(["recurring", "one-time"]).optional(),
+  paymentType: z39.string().min(1),
+  paymentMethodId: z39.string().min(1),
+  promoId: z39.string().min(1).nullable().optional()
 }).strict();
-var PaymentAddressSchema = z38.object({
-  line1: z38.string(),
-  line2: z38.string().optional(),
-  city: z38.string(),
-  state: z38.string(),
-  postalCode: z38.string(),
-  country: z38.string()
+var EnrollQuoteRequestSchema = z39.object({
+  priceId: z39.string().min(1),
+  planType: z39.enum(["recurring", "one-time"]),
+  paymentType: z39.enum(["card", "us_bank_account"]),
+  promoId: z39.string().min(1).nullable().optional()
 }).strict();
-var EnrollResponseSchema = z38.object({
-  ok: z38.literal(true),
-  unsignedDocs: z38.array(z38.string().min(1))
+var PaymentAddressSchema = z39.object({
+  line1: z39.string(),
+  line2: z39.string().optional(),
+  city: z39.string(),
+  state: z39.string(),
+  postalCode: z39.string(),
+  country: z39.string()
 }).strict();
-var CheckoutAdditionalFeeSchema = z38.object({
-  label: z38.string().min(1),
-  amount: z38.number().int().nonnegative(),
-  description: z38.string().min(1).optional()
+var EnrollResponseSchema = z39.object({
+  ok: z39.literal(true),
+  unsignedDocs: z39.array(z39.string().min(1))
 }).strict();
-var EnrollQuoteSchema = z38.object({
-  baseAmount: z38.number().int().nonnegative(),
-  discount: z38.number().int().nonnegative(),
-  tax: z38.number().int().nonnegative(),
-  fees: z38.number().int().nonnegative(),
-  additionalFees: z38.array(CheckoutAdditionalFeeSchema).default([]),
-  total: z38.number().int().nonnegative(),
-  currency: z38.string().min(1)
+var CheckoutAdditionalFeeSchema = z39.object({
+  label: z39.string().min(1),
+  amount: z39.number().int().nonnegative(),
+  description: z39.string().min(1).optional()
 }).strict();
-var ShopCheckoutQuoteSchema = z38.object({
-  subtotal: z38.number().int().nonnegative(),
-  discount: z38.number().int().nonnegative(),
-  tax: z38.number().int().nonnegative(),
-  feesAmount: z38.number().int().nonnegative(),
-  processingFee: z38.number().int().nonnegative(),
-  additionalFees: z38.array(CheckoutAdditionalFeeSchema).default([]),
-  total: z38.number().int().nonnegative()
+var EnrollQuoteSchema = z39.object({
+  baseAmount: z39.number().int().nonnegative(),
+  discount: z39.number().int().nonnegative(),
+  tax: z39.number().int().nonnegative(),
+  fees: z39.number().int().nonnegative(),
+  additionalFees: z39.array(CheckoutAdditionalFeeSchema).default([]),
+  total: z39.number().int().nonnegative(),
+  currency: z39.string().min(1)
 }).strict();
-var PaymentMethodSchema = z38.discriminatedUnion("type", [
-  z38.object({
-    id: z38.string().min(1),
-    source: z38.enum(["stripe", "square", "authorize"]),
-    type: z38.literal("card"),
-    isDefault: z38.boolean(),
+var ShopCheckoutQuoteSchema = z39.object({
+  subtotal: z39.number().int().nonnegative(),
+  discount: z39.number().int().nonnegative(),
+  tax: z39.number().int().nonnegative(),
+  feesAmount: z39.number().int().nonnegative(),
+  processingFee: z39.number().int().nonnegative(),
+  additionalFees: z39.array(CheckoutAdditionalFeeSchema).default([]),
+  total: z39.number().int().nonnegative()
+}).strict();
+var PaymentMethodSchema = z39.discriminatedUnion("type", [
+  z39.object({
+    id: z39.string().min(1),
+    source: z39.enum(["stripe", "square", "authorize"]),
+    type: z39.literal("card"),
+    isDefault: z39.boolean(),
     address: PaymentAddressSchema.optional(),
-    card: z38.object({
-      brand: z38.string().min(1),
-      last4: z38.string().nullable().optional(),
-      expMonth: z38.number().nullable(),
-      expYear: z38.number().nullable()
+    card: z39.object({
+      brand: z39.string().min(1),
+      last4: z39.string().nullable().optional(),
+      expMonth: z39.number().nullable(),
+      expYear: z39.number().nullable()
     }).strict()
   }).strict(),
-  z38.object({
-    id: z38.string().min(1),
-    source: z38.enum(["stripe", "square", "authorize"]),
-    type: z38.literal("us_bank_account"),
-    isDefault: z38.boolean(),
-    usBankAccount: z38.object({
-      bankName: z38.string().nullable(),
-      last4: z38.string().nullable(),
-      accountType: z38.string().nullable()
+  z39.object({
+    id: z39.string().min(1),
+    source: z39.enum(["stripe", "square", "authorize"]),
+    type: z39.literal("us_bank_account"),
+    isDefault: z39.boolean(),
+    usBankAccount: z39.object({
+      bankName: z39.string().nullable(),
+      last4: z39.string().nullable(),
+      accountType: z39.string().nullable()
     }).strict()
   }).strict()
 ]);
-var PaymentMethodsApiResponseSchema = z38.array(PaymentMethodSchema);
-var ScheduleSessionSchema = z38.object({
-  id: z38.string().min(1),
-  name: z38.string(),
-  minAge: z38.number(),
-  maxAge: z38.number(),
-  utcStartTime: z38.string().datetime(),
-  utcEndTime: z38.string().datetime(),
-  day: z38.string().datetime(),
-  isHoliday: z38.boolean(),
-  isBlocked: z38.boolean(),
-  holidayName: z38.string().optional(),
-  description: z38.string()
+var PaymentMethodsApiResponseSchema = z39.array(PaymentMethodSchema);
+var ScheduleSessionSchema = z39.object({
+  id: z39.string().min(1),
+  name: z39.string(),
+  minAge: z39.number(),
+  maxAge: z39.number(),
+  utcStartTime: z39.string().datetime(),
+  utcEndTime: z39.string().datetime(),
+  day: z39.string().datetime(),
+  isHoliday: z39.boolean(),
+  isBlocked: z39.boolean(),
+  holidayName: z39.string().optional(),
+  description: z39.string()
 }).strict();
-var ScheduleApiResponseSchema = z38.object({ sessions: z38.array(ScheduleSessionSchema) }).strict();
-var PlanProgramSchema = z38.object({
-  id: z38.string().min(1),
-  name: z38.string(),
-  minAge: z38.number(),
-  maxAge: z38.number(),
-  icon: z38.string().nullable().optional(),
-  description: z38.string().nullable()
+var ScheduleApiResponseSchema = z39.object({ sessions: z39.array(ScheduleSessionSchema) }).strict();
+var PlanProgramSchema = z39.object({
+  id: z39.string().min(1),
+  name: z39.string(),
+  minAge: z39.number(),
+  maxAge: z39.number(),
+  icon: z39.string().nullable().optional(),
+  description: z39.string().nullable()
 }).strict();
-var PlanPricingSchema = z38.object({
-  id: z38.string().min(1),
-  memberPlanId: z38.string().min(1),
-  name: z38.string(),
-  price: z38.number(),
-  interval: z38.string().nullable().optional(),
-  intervalThreshold: z38.number().nullable().optional(),
-  expireInterval: z38.string().nullable().optional(),
-  expireThreshold: z38.number().nullable().optional(),
-  downpayment: z38.number().nullable().optional(),
-  created: z38.string().datetime().optional(),
-  updated: z38.string().datetime().nullable().optional()
+var PlanPricingSchema = z39.object({
+  id: z39.string().min(1),
+  memberPlanId: z39.string().min(1),
+  name: z39.string(),
+  price: z39.number(),
+  interval: z39.string().nullable().optional(),
+  intervalThreshold: z39.number().nullable().optional(),
+  expireInterval: z39.string().nullable().optional(),
+  expireThreshold: z39.number().nullable().optional(),
+  downpayment: z39.number().nullable().optional(),
+  created: z39.string().datetime().optional(),
+  updated: z39.string().datetime().nullable().optional()
 }).strict();
-var SitePlanSchema = z38.object({
-  id: z38.string().min(1),
-  name: z38.string(),
-  description: z38.string().nullable(),
-  family: z38.boolean(),
-  familyMemberLimit: z38.number(),
-  editable: z38.boolean(),
-  archived: z38.boolean(),
-  contractId: z38.string().nullable(),
+var SitePlanSchema = z39.object({
+  id: z39.string().min(1),
+  name: z39.string(),
+  description: z39.string().nullable(),
+  family: z39.boolean(),
+  familyMemberLimit: z39.number(),
+  editable: z39.boolean(),
+  archived: z39.boolean(),
+  contractId: z39.string().nullable(),
   billingAnchorConfig: JsonValueSchema,
   marketingDetails: JsonValueSchema,
-  type: z38.enum(["one-time", "recurring"]),
-  totalClassLimit: z38.number().nullable(),
-  classLimitInterval: z38.string().nullable(),
-  allowProration: z38.boolean(),
-  classLimitThreshold: z38.number().nullable(),
-  makeUpCredits: z38.number(),
-  groupId: z38.string().nullable(),
-  locationId: z38.string(),
-  created: z38.string().datetime(),
-  updated: z38.string().datetime().nullable(),
-  programs: z38.array(PlanProgramSchema),
-  startingPrice: z38.number(),
-  pricings: z38.array(PlanPricingSchema),
-  ageRange: z38.object({ min: z38.number(), max: z38.number() }).strict()
+  type: z39.enum(["one-time", "recurring"]),
+  totalClassLimit: z39.number().nullable(),
+  classLimitInterval: z39.string().nullable(),
+  allowProration: z39.boolean(),
+  classLimitThreshold: z39.number().nullable(),
+  makeUpCredits: z39.number(),
+  groupId: z39.string().nullable(),
+  locationId: z39.string(),
+  created: z39.string().datetime(),
+  updated: z39.string().datetime().nullable(),
+  programs: z39.array(PlanProgramSchema),
+  startingPrice: z39.number(),
+  pricings: z39.array(PlanPricingSchema),
+  ageRange: z39.object({ min: z39.number(), max: z39.number() }).strict()
 }).strict();
-var PlanContractSchema = z38.object({
-  id: z38.string().min(1),
-  title: z38.string(),
-  requireSignature: z38.boolean()
+var PlanContractSchema = z39.object({
+  id: z39.string().min(1),
+  title: z39.string(),
+  requireSignature: z39.boolean()
 }).strict();
 var ApiPlanProgramSchema = PlanProgramSchema.extend({
-  capacity: z38.number()
+  capacity: z39.number()
 }).strict();
 var ApiSitePlanSchema = SitePlanSchema.extend({
   contract: PlanContractSchema.nullable(),
-  programs: z38.array(ApiPlanProgramSchema)
+  programs: z39.array(ApiPlanProgramSchema)
 }).strict().transform(({ contract: _contract, programs: programs3, ...plan }) => ({
   ...plan,
   programs: programs3.map(({ capacity: _capacity, ...program }) => program)
 }));
-var PlansApiResponseSchema = z38.array(ApiSitePlanSchema);
-var BlogPostSummarySchema = z38.object({
-  id: z38.string().min(1),
-  title: z38.string().min(1),
-  slug: z38.string().min(1),
-  featuredImageUrl: z38.string().nullable(),
-  publishedAt: z38.string().datetime().nullable(),
-  updatedAt: z38.string().datetime().nullable()
+var PlansApiResponseSchema = z39.array(ApiSitePlanSchema);
+var BlogPostSummarySchema = z39.object({
+  id: z39.string().min(1),
+  title: z39.string().min(1),
+  slug: z39.string().min(1),
+  featuredImageUrl: z39.string().nullable(),
+  publishedAt: z39.string().datetime().nullable(),
+  updatedAt: z39.string().datetime().nullable()
 }).strict();
 var BlogPostSchema = BlogPostSummarySchema.extend({
-  mdx: z38.string(),
-  metaTitle: z38.string().nullable(),
-  metaDescription: z38.string().nullable(),
-  authorName: z38.string().min(1).nullable()
+  mdx: z39.string(),
+  metaTitle: z39.string().nullable(),
+  metaDescription: z39.string().nullable(),
+  authorName: z39.string().min(1).nullable()
 }).strict();
-var BlogPostsApiResponseSchema = z38.object({
-  posts: z38.array(BlogPostSummarySchema),
-  total: z38.number().int().nonnegative()
+var BlogPostsApiResponseSchema = z39.object({
+  posts: z39.array(BlogPostSummarySchema),
+  total: z39.number().int().nonnegative()
 }).strict();
-var ProductVariantSchema = z38.object({
-  id: z38.string().min(1),
-  productId: z38.string().min(1),
-  name: z38.string().min(1),
-  sku: z38.string().min(1),
-  color: z38.string().nullable(),
-  size: z38.string().nullable(),
-  price: z38.number().int().nonnegative(),
-  salePrice: z38.number().int().nonnegative().nullable(),
-  stock: z38.number().int(),
-  active: z38.boolean()
+var ProductVariantSchema = z39.object({
+  id: z39.string().min(1),
+  productId: z39.string().min(1),
+  name: z39.string().min(1),
+  sku: z39.string().min(1),
+  color: z39.string().nullable(),
+  size: z39.string().nullable(),
+  price: z39.number().int().nonnegative(),
+  salePrice: z39.number().int().nonnegative().nullable(),
+  stock: z39.number().int(),
+  active: z39.boolean()
 }).strict();
-var ProductImageSchema = z38.object({
-  id: z38.string().min(1),
-  productId: z38.string().min(1),
-  imageUrl: z38.string().min(1),
-  sortOrder: z38.number().int()
+var ProductImageSchema = z39.object({
+  id: z39.string().min(1),
+  productId: z39.string().min(1),
+  imageUrl: z39.string().min(1),
+  sortOrder: z39.number().int()
 }).strict();
-var SiteProductSchema = z38.object({
-  id: z38.string().min(1),
-  slug: z38.string().min(1),
-  name: z38.string().min(1),
-  category: z38.string().nullable(),
-  subCategory: z38.string().nullable(),
-  description: z38.string().nullable(),
-  brand: z38.string().nullable(),
-  active: z38.boolean(),
-  currency: z38.string().length(3).nullable(),
-  createdAt: z38.string().datetime(),
-  updatedAt: z38.string().datetime().nullable(),
-  variants: z38.array(ProductVariantSchema),
-  images: z38.array(ProductImageSchema)
+var SiteProductSchema = z39.object({
+  id: z39.string().min(1),
+  slug: z39.string().min(1),
+  name: z39.string().min(1),
+  category: z39.string().nullable(),
+  subCategory: z39.string().nullable(),
+  description: z39.string().nullable(),
+  brand: z39.string().nullable(),
+  active: z39.boolean(),
+  currency: z39.string().length(3).nullable(),
+  createdAt: z39.string().datetime(),
+  updatedAt: z39.string().datetime().nullable(),
+  variants: z39.array(ProductVariantSchema),
+  images: z39.array(ProductImageSchema)
 }).strict();
-var ProductsApiResponseSchema = z38.array(SiteProductSchema);
-var LocationFailureSchema = z38.object({
+var ProductsApiResponseSchema = z39.array(SiteProductSchema);
+var LocationFailureSchema = z39.object({
   location: SiteLocationSchema,
-  message: z38.string().min(1)
+  message: z39.string().min(1)
 }).strict();
 function scheduleQueryKey(siteId, date, locationIds) {
   return ["schedules", siteId, date, ...locationIds];
@@ -3982,14 +4066,14 @@ function getSiteSectionTemplate(key) {
   return SITE_SECTION_TEMPLATES.find((template) => template.key === key);
 }
 // src/runtime.ts
-import { z as z39 } from "zod";
-var RuntimeSitePayloadSchema = z39.object({
+import { z as z40 } from "zod";
+var RuntimeSitePayloadSchema = z40.object({
   context: TenantContextSchema,
-  revision: z39.object({
-    id: z39.string().min(1).max(128),
-    schemaVersion: z39.number().int().positive(),
-    config: z39.unknown(),
-    publishedAt: z39.string().datetime().nullable()
+  revision: z40.object({
+    id: z40.string().min(1).max(128),
+    schemaVersion: z40.number().int().positive(),
+    config: z40.unknown(),
+    publishedAt: z40.string().datetime().nullable()
   }).strict()
 }).strict();
 function parseRuntimeSite(input) {
@@ -4036,10 +4120,10 @@ function parseRuntimeSite(input) {
     }
   };
 }
-var SiteCacheInvalidationSchema = z39.object({
-  siteId: z39.string().min(1).max(128),
-  revisionId: z39.string().min(1).max(128),
-  domains: z39.array(z39.string().min(1).max(253)).min(1).max(100)
+var SiteCacheInvalidationSchema = z40.object({
+  siteId: z40.string().min(1).max(128),
+  revisionId: z40.string().min(1).max(128),
+  domains: z40.array(z40.string().min(1).max(253)).min(1).max(100)
 }).strict();
 // src/stored-config.ts
 function record(value) {
@@ -4178,6 +4262,7 @@ export {
   SiteLocationLeadRoutingSchema,
   SiteLocationConnectionSchema,
   SiteLinkSchema,
+  SiteLPSchema,
   SiteImageTargetSchema,
   SiteImageSchema,
   SiteHrefSchema,
@@ -4240,6 +4325,7 @@ export {
   PaymentMethodSchema,
   PagePathSchema,
   OrderedIdsSchema,
+  OfferLPSchema,
   NotSureSectionSchema,
   NavigationItemSchema,
   NativeSiteFormSchema,
@@ -4291,5 +4377,6 @@ export {
   BlogListingEmbedSchema,
   BlogIframeSchema,
   BlogHtmlEmbedSchema,
+  AdsLPSchema,
   AboutSectionSchema
 };
