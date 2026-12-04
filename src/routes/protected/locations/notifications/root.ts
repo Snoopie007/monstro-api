@@ -1,5 +1,7 @@
+import { db } from "@/db/db";
 import { emailQueue } from "@/queues";
 import type { Elysia } from "elysia";
+import { cancelledReservations } from "./cancelledReservations";
 import {
     HolidayCancellationProps,
     MakeupConfirmationProps,
@@ -8,7 +10,7 @@ import {
 
 export async function locationNotifications(app: Elysia) {
     return app
-        .post('/notifications/holiday/cancel', async ({ body, params }) => {
+        .post('/notifications/holiday/cancel', async ({ body, params, status }) => {
             const { lid } = params as { lid: string };
             const {
                 holidayName,
@@ -21,23 +23,19 @@ export async function locationNotifications(app: Elysia) {
                 makeupBaseUrl,
             } = body;
 
+            const location = await db.query.locations.findFirst({
+                where: (locations, { eq }) => eq(locations.id, lid),
+                columns: { timezone: true },
+            });
+            if (!location) {
+                return status(404, { error: "Location not found" });
+            }
+
             const jobIds: string[] = [];
             const errors: Array<{ memberId: string; error: string }> = [];
 
             for (const member of affectedMembers) {
                 try {
-                    const cancelledReservations = member.reservations.map(res => {
-                        const dateTime = new Date(res.originalTime);
-                        return {
-                            className: res.className,
-                            originalDate: res.originalTime.split('T')[0],
-                            originalTime: dateTime.toLocaleTimeString('en-US', {
-                                hour: 'numeric',
-                                minute: '2-digit',
-                            }),
-                        };
-                    });
-
                     const makeupUrl = makeupBaseUrl
                         ? `${makeupBaseUrl}?memberId=${member.memberId}`
                         : undefined;
@@ -61,7 +59,7 @@ export async function locationNotifications(app: Elysia) {
                                 name: holidayName,
                                 date: holidayDate,
                             },
-                            cancelledReservations,
+                            cancelledReservations: cancelledReservations(member.reservations, location.timezone),
                             makeupUrl,
                         },
                     }, {
